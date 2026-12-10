@@ -271,17 +271,20 @@ async function fetchKeys({ path, culture, headers }: Request) {
 }
 
 // A response waits 200 ms for its key set to be stored, and carries its items' types when the write
-// takes longer; the write still finishes, and a later response carries the set. A busy runner's first
-// write to SQL Server can take that long, so a check that expects a set asks a few more times before
-// it fails. A set that is never stored still fails it.
-const setAttempts = 5;
+// takes longer; the write still finishes, and a later response carries the set. The write takes the
+// package's write lock, which on a busy runner can wait for Umbraco's own writes: on SQLite up to
+// Umbraco's 5 second write-lock timeout, and the package's SQLite write gate waits up to 5 seconds
+// too. So a check that expects a set asks again for longer than both before it fails. A set that is
+// never stored still fails it.
+const setWaitMs = 15_000;
 const setRetryDelayMs = 500;
 
 async function fetchExpected(expected: Check) {
   let response = await fetchKeys(expected);
   const set = expected.exactly?.find((key) => key.startsWith("set-"));
   const missingSet = () => set !== undefined && response.status === 200 && !response.keys?.includes(set);
-  for (let attempt = 1; attempt < setAttempts && missingSet(); attempt++) {
+  const deadline = Date.now() + setWaitMs;
+  while (missingSet() && Date.now() < deadline) {
     await new Promise((resolve) => setTimeout(resolve, setRetryDelayMs));
     response = await fetchKeys(expected);
   }
