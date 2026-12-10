@@ -37,9 +37,15 @@
     <PackageVersion Include="Swashbuckle.AspNetCore.SwaggerGen" Version="10.1.7" />
     <PackageVersion Include="Microsoft.AspNetCore.OpenApi" Version="10.0.7" />
     <PackageVersion Include="System.Security.Cryptography.Xml" Version="10.0.14" />
+    <!-- Lifted above GHSA-47j5-f64q-w7xc and GHSA-jhxf-6qff-p2jg (December 2026): Umbraco 17 and 18 bring
+         Identity.Core below the fix, and the Microsoft.IdentityModel.Tokens that Umbraco's OpenIddict uses
+         brings Bcl.Cryptography 10.0.2, on Umbraco 19 too. -->
+    <PackageVersion Include="Microsoft.Extensions.Identity.Core" Version="10.0.16" />
+    <PackageVersion Include="Microsoft.Bcl.Cryptography" Version="10.0.16" Condition="'$(TargetFramework)' != 'net11.0'" />
+    <PackageVersion Include="Microsoft.Bcl.Cryptography" Version="11.0.1" Condition="'$(TargetFramework)' == 'net11.0'" />
     <!-- The tests only: the mapping store's SQL runs against an in-memory SQLite database. -->
     <PackageVersion Include="Microsoft.Data.Sqlite" Version="10.0.14" Condition="'$(TargetFramework)' != 'net11.0'" />
-    <PackageVersion Include="Microsoft.Data.Sqlite" Version="11.0.0" Condition="'$(TargetFramework)' == 'net11.0'" />
+    <PackageVersion Include="Microsoft.Data.Sqlite" Version="11.0.1" Condition="'$(TargetFramework)' == 'net11.0'" />
     <!-- The tests only: the result filter runs in a real ASP.NET pipeline. -->
     <PackageVersion Include="Microsoft.AspNetCore.TestHost" Version="10.0.14" Condition="'$(TargetFramework)' != 'net11.0'" />
     <PackageVersion Include="Microsoft.AspNetCore.TestHost" Version="11.0.0" Condition="'$(TargetFramework)' == 'net11.0'" />
