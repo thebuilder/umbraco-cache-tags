@@ -27,7 +27,7 @@ To run it on Umbraco 19 instead, which needs the .NET 11 SDK, name the release. 
 database (see below), since an Umbraco 17 database is upgraded and cannot go back:
 
 ```bash
-dotnet run --project samples/TheBuilder.CacheTags.Example -p:SampleUmbracoVersion=19.0.0-rc2
+dotnet run --project samples/TheBuilder.CacheTags.Example -p:SampleUmbracoVersion=19.0.0
 ```
 
 The first start creates `umbraco/Data/Umbraco.sqlite.db` and seeds the content. Every start also adds

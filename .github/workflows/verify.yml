@@ -41,9 +41,8 @@ jobs:
             framework: net10.0
           - umbraco-version: 18.*
             framework: net10.0
-          # Umbraco 19 runs on .NET 11 only, and replaces Examine with Umbraco Search. The prerelease
-          # wildcard picks up release candidates until 19.0.0 ships.
-          - umbraco-version: 19.*-*
+          # Umbraco 19 runs on .NET 11 only, and replaces Examine with Umbraco Search.
+          - umbraco-version: 19.*
             framework: net11.0
     steps:
       - uses: actions/checkout@v4
@@ -211,7 +210,7 @@ jobs:
           # Umbraco Search's published index on the first, so that change waits out the index timeout.
           - name: Umbraco 19
             output-cache: "false"
-            umbraco: 19.0.0-rc2
+            umbraco: 19.0.0
             framework: net11.0
             experimental: true
     continue-on-error: ${{ matrix.experimental == true }}
