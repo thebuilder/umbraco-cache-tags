@@ -48,6 +48,11 @@ public sealed class LocalDeliveryIndexTests : IDisposable
         services.AddOptions<SearcherOptions>();
         services.AddSingleton<IActiveIndexManager, OneIndex>();
         services.AddTransient<Indexer>();
+        // The Searcher needs this from Umbraco 19.0.0. It is marked obsolete (a stop-word workaround, due to
+        // go in Umbraco 21), but the provider still registers it, so the test does too.
+#pragma warning disable CS0618
+        services.AddSingleton<IStopWordDetector, StopWordDetector>();
+#pragma warning restore CS0618
         services.AddTransient<Searcher>();
         _services = services.BuildServiceProvider();
         _indexer = _services.GetRequiredService<Indexer>();
@@ -96,7 +101,7 @@ public sealed class LocalDeliveryIndexTests : IDisposable
 
         Assert.False(await HasAsync(new() { [Article] = null }));
 
-        await WriteAsync(() => _indexer.DeleteAsync(Alias, [Article]));
+        await WriteAsync(() => _indexer.DeleteAsync(Alias, [Article], CancellationToken.None));
 
         Assert.True(await HasAsync(new() { [Article] = null }));
     }
@@ -167,7 +172,7 @@ public sealed class LocalDeliveryIndexTests : IDisposable
             .Where(document => document.State is not null)
             .Select(document => new IndexField(IndexStamp.FieldName, new IndexValue { Keywords = [document.State!] }, document.Culture, null)));
 
-        await WriteAsync(() => _indexer.AddOrUpdateAsync(Alias, key, UmbracoObjectTypes.Document, documents.Select(document => new Variation(document.Culture, null)), fields, protection));
+        await WriteAsync(() => _indexer.AddOrUpdateAsync(Alias, key, UmbracoObjectTypes.Document, documents.Select(document => new Variation(document.Culture, null)), fields, protection, CancellationToken.None));
     }
 
     // Written at once, and searchable before the test goes on: a server's index catches up in the background.
