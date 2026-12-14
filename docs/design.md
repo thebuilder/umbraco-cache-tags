@@ -408,6 +408,15 @@ keys, or `umbraco`. With `waitFor`, the purge waits until every server has repor
 usually its cache refresher's notification handler. Without it, the purge goes at once, for data each
 server reads straight from the database.
 
+A change waits for its signal as long as any other change waits for servers, 60 seconds.
+`ICacheTagsChanges.RecordAndWait(keys, waitFor, maxWait, reason)` sets a longer wait, up to 15
+minutes, for data that reaches the servers slowly, such as an external search index that embeds and
+writes each item after it is published. The wait is stored with the change's ack signal, so the
+server that releases it uses it whichever server recorded it. Data one server writes and every
+server reads is signalled by the writer once it is written, and by every other server on its content
+refresh. `Applied` completes every change recorded with the signal more than 2 seconds before it, so
+the writer reports only once everything queued before it is written.
+
 ```csharp
 public async Task HandleAsync(DictionaryItemSavedNotification notification, CancellationToken token)
     => changes.Record((await languages.GetAllAsync()).Select(l => $"x-dictionary-{l.IsoCode.ToLowerInvariant()}"), "dictionary");

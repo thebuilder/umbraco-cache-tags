@@ -20,7 +20,11 @@ namespace TheBuilder.CacheTags.Delivery;
 ///     so a refresh of another type, language or domain does not count. <c>null</c> on a change
 ///     recorded before sources were, which any refresh of its kind acknowledges.
 /// </param>
-internal sealed record AckSignal(string Kind, IReadOnlyList<Guid> Keys, string Requires, IReadOnlyList<Guid>? Ancestors = null, IReadOnlyList<string>? Sources = null)
+/// <param name="MaxWait">
+///     For a custom signal: how long the change waits for every server's report before it is released
+///     anyway. <c>null</c> waits for <c>Releaser.AckTimeout</c>.
+/// </param>
+internal sealed record AckSignal(string Kind, IReadOnlyList<Guid> Keys, string Requires, IReadOnlyList<Guid>? Ancestors = null, IReadOnlyList<string>? Sources = null, TimeSpan? MaxWait = null)
 {
     public const string Content = "content";
     public const string Media = "media";
@@ -66,7 +70,7 @@ internal sealed record AckSignal(string Kind, IReadOnlyList<Guid> Keys, string R
             ChangeKind.MediaSaved or ChangeKind.MediaMoved or ChangeKind.MediaTrashed or ChangeKind.MediaDeleted => new(Media, keys, Any, ancestors),
             ChangeKind.TypesChanged => new(Types, [], Any, Sources: change.Sources),
             ChangeKind.Everything => new(Everything, [], Any, Sources: change.Sources),
-            ChangeKind.Custom => new(change.WaitFor is null ? None : CustomPrefix + change.WaitFor, [], Any),
+            ChangeKind.Custom => change.WaitFor is null ? new(None, [], Any) : new(CustomPrefix + change.WaitFor, [], Any, MaxWait: change.MaxWait),
             _ => throw new ArgumentOutOfRangeException(nameof(change), change.Kind, "A change kind needs an ack signal."),
         };
     }

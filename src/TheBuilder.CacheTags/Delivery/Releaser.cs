@@ -39,6 +39,9 @@ internal sealed class Releaser(
     // servers' clocks can be apart by this much (see AckProcessor.EarlySlack).
     private static readonly TimeSpan ClockSlack = AckProcessor.EarlySlack;
 
+    /// <summary>How long a change waits for every server: the wait a custom change set for its signal, or <see cref="AckTimeout" />.</summary>
+    public static TimeSpan TimeoutOf(LedgerEntry change) => change.Signal?.MaxWait ?? AckTimeout;
+
     /// <summary>Releases the changes that are ready. Returns how many are still waiting.</summary>
     public async Task<int> ReleaseAsync(CancellationToken cancellationToken)
     {
@@ -60,7 +63,7 @@ internal sealed class Releaser(
             // Umbraco raises some changes (unpublish, delete, sort, media save) before the refresh.
             StageBarrier barrier = change.Signal is { WaitsForServers: false }
                 ? StageBarrier.Opened
-                : StageBarrier.ForAcks(change.CreatedUtc, now, servers, acks.AcknowledgedBy(change.Id), AckTimeout, Heartbeat.ServerTimeout);
+                : StageBarrier.ForAcks(change.CreatedUtc, now, servers, acks.AcknowledgedBy(change.Id), TimeoutOf(change), Heartbeat.ServerTimeout);
             if (barrier.Open)
             {
                 await ReleaseAsync(change, barrier, settings, now, cancellationToken);
@@ -97,7 +100,7 @@ internal sealed class Releaser(
             logger.LogWarning(
                 "Cache tags change {ChangeId} was sent after {Timeout} without acknowledgement from {Servers}. Those servers may still serve the old content.",
                 change.Id,
-                AckTimeout,
+                TimeoutOf(change),
                 string.Join(", ", barrier.Waiting));
         }
 

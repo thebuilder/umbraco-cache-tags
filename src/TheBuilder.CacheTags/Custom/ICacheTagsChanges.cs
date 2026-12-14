@@ -30,6 +30,27 @@ public interface ICacheTagsChanges
     Guid Record(IEnumerable<string> keys, string? waitFor = null, string? reason = null);
 
     /// <summary>
+    ///     Records a change that purges <paramref name="keys" /> once every server has reported
+    ///     <paramref name="waitFor" />, waiting up to <paramref name="maxWait" /> instead of the ack
+    ///     timeout. For data that takes a while to reach every server, such as an external search index
+    ///     that is written after the content is published.
+    /// </summary>
+    /// <param name="keys">The keys to purge, as for <see cref="Record" />.</param>
+    /// <param name="waitFor">The signal every server reports with <see cref="Applied" />.</param>
+    /// <param name="maxWait">
+    ///     How long to wait for every server's report before the purge is sent anyway: more than zero,
+    ///     and at most <see cref="MaxWaitLimit" />.
+    /// </param>
+    /// <param name="reason">Why, for the log and the backoffice's Changes view.</param>
+    /// <returns>The change's id.</returns>
+    /// <exception cref="ArgumentException">A key or the signal is not one a site may name.</exception>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="maxWait" /> is zero, negative or longer than <see cref="MaxWaitLimit" />.</exception>
+    Guid RecordAndWait(IEnumerable<string> keys, string waitFor, TimeSpan maxWait, string? reason = null);
+
+    /// <summary>The longest a change may wait for its signal: 15 minutes.</summary>
+    public static readonly TimeSpan MaxWaitLimit = TimeSpan.FromMinutes(15);
+
+    /// <summary>
     ///     Reports that this server serves the changes recorded with <paramref name="signal" />. Call it
     ///     on every server, from where the data is refreshed there.
     /// </summary>
@@ -42,6 +63,20 @@ internal sealed class CacheTagsChanges(ChangeRecorder recorder, AckProcessor ack
     private const int MaxSignalLength = 100;
 
     public Guid Record(IEnumerable<string> keys, string? waitFor = null, string? reason = null)
+        => RecordChange(keys, waitFor, null, reason);
+
+    public Guid RecordAndWait(IEnumerable<string> keys, string waitFor, TimeSpan maxWait, string? reason = null)
+    {
+        ArgumentNullException.ThrowIfNull(waitFor);
+        if (maxWait <= TimeSpan.Zero || maxWait > ICacheTagsChanges.MaxWaitLimit)
+        {
+            throw new ArgumentOutOfRangeException(nameof(maxWait), maxWait, $"A change waits more than zero and at most {ICacheTagsChanges.MaxWaitLimit.TotalMinutes} minutes for its signal.");
+        }
+
+        return RecordChange(keys, waitFor, maxWait, reason);
+    }
+
+    private Guid RecordChange(IEnumerable<string> keys, string? waitFor, TimeSpan? maxWait, string? reason)
     {
         var named = keys.ToList();
         if (named.Count == 0)
@@ -70,7 +105,8 @@ internal sealed class CacheTagsChanges(ChangeRecorder recorder, AckProcessor ack
             null,
             reason,
             named,
-            waitFor);
+            waitFor,
+            MaxWait: maxWait);
         recorder.Record(change);
         return change.Id;
     }
