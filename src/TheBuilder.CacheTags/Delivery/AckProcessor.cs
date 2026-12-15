@@ -126,7 +126,7 @@ internal sealed class AckProcessor(
         var usedBatches = new HashSet<long>(_usedBatches);
         try
         {
-            IEnumerable<LedgerEntry> unreleased = ledger.InStage(ChangeStage.Pending, 500)
+            IEnumerable<LedgerEntry> unreleased = Pending()
                 .Where(change => _acknowledged.ContainsKey(change.Id) is false);
             var completed = Match(unreleased, queued, used, usedBatches).ToList();
             if (completed.Count > 0)
@@ -156,6 +156,28 @@ internal sealed class AckProcessor(
         }
     }
 
+    // Every pending change, a page at a time, up to a bound: changes that wait minutes for their
+    // signal must not hide newer ones from the refreshes that complete them.
+    private List<LedgerEntry> Pending()
+    {
+        const int page = 500;
+        var all = new List<LedgerEntry>();
+        while (all.Count < MaxPending)
+        {
+            IReadOnlyList<LedgerEntry> next = ledger.InStage(ChangeStage.Pending, page, all.Count);
+            all.AddRange(next);
+            if (next.Count < page)
+            {
+                break;
+            }
+        }
+
+        return all;
+    }
+
+    /// <summary>The most pending changes one pass matches refreshes against.</summary>
+    public const int MaxPending = 5000;
+
     /// <summary>
     ///     The changes the refreshes complete, oldest first, adding the refreshes that completed one to
     ///     <paramref name="used" /> and their notifications to <paramref name="usedBatches" />.
@@ -176,6 +198,19 @@ internal sealed class AckProcessor(
             }
 
             var candidates = refreshes.Where(item => signal.IsMetBy(item.Refresh)).ToList();
+            if (signal.MaxWait is not null)
+            {
+                // A change that waits for slow data, such as an external index, counts only reports
+                // made after it: a report just before it says nothing about the data it changed.
+                // Such a report may complete several changes.
+                if (candidates.Any(item => item.ObservedUtc >= change.CreatedUtc))
+                {
+                    yield return change;
+                }
+
+                continue;
+            }
+
             SeenRefresh? match = candidates.Cast<SeenRefresh?>().FirstOrDefault(item => item!.Value.ObservedUtc - change.CreatedUtc > EarlySlack);
             match ??= candidates
                 .Where(item => (item.ObservedUtc - change.CreatedUtc).Duration() <= EarlySlack)

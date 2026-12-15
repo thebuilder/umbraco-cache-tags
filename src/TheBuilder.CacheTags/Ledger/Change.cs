@@ -61,6 +61,10 @@ internal enum ChangeStage
 ///     refreshes Umbraco sends for it (<c>language:5</c>, see <c>AckSignal.Source</c>), which are the
 ///     only ones that acknowledge it.
 /// </param>
+/// <param name="MaxWait">
+///     For <see cref="ChangeKind.Custom" /> with <paramref name="WaitFor" />: how long it waits for every
+///     server's signal before it is released anyway, or <c>null</c> for the ack timeout.
+/// </param>
 internal sealed record Change(
     Guid Id,
     DateTime CreatedUtc,
@@ -72,7 +76,8 @@ internal sealed record Change(
     IReadOnlyList<string>? Keys = null,
     string? WaitFor = null,
     IReadOnlyList<string>? RenamedAliases = null,
-    IReadOnlyList<string>? Sources = null);
+    IReadOnlyList<string>? Sources = null,
+    TimeSpan? MaxWait = null);
 
 /// <param name="Key">The document or media key.</param>
 /// <param name="TypeAlias">Its content or media type alias.</param>

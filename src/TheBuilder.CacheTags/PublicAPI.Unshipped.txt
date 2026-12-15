@@ -1,1 +1,3 @@
 #nullable enable
+TheBuilder.CacheTags.ICacheTagsChanges.RecordAndWait(System.Collections.Generic.IEnumerable<string!>! keys, string! waitFor, System.TimeSpan maxWait, string? reason = null) -> System.Guid
+readonly TheBuilder.CacheTags.ICacheTagsChanges.MaxWaitLimit -> System.TimeSpan

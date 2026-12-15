@@ -82,4 +82,50 @@ builder.AddNotificationHandler<DictionaryCacheRefresherNotification, DictionaryC
 - **Without `waitFor`**, the package sends the purge at once. Use that for data that every server reads straight from the database.
 - **`reason`** is shown with the change in the backoffice.
 
+A change waits at most 60 seconds for its signal, then the purge is sent anyway and the log names the servers that did not report. For data that takes longer to reach every server, use `RecordAndWait`, which takes a longer wait, from 60 seconds up to 15 minutes:
+
+```csharp
+changes.RecordAndWait(["x-search"], waitFor: "search-index", maxWait: TimeSpan.FromMinutes(5), reason: "article published");
+```
+
+The purge still goes as soon as every server has reported the signal. The wait only matters when one has not. Such a change counts only reports made after it was recorded.
+
+## Data one server writes
+
+Some data is written once, by one server, and read by all of them: an external search index such as Azure AI Search, Algolia or Elasticsearch, or anything else a background job fills. Record the change with a signal as above, then:
+
+- **The server that writes the data** reports the signal once the data is written.
+- **Every other server** reports it on its own content refresh, since it reads the same written data and has nothing to apply itself.
+
+Name the writer in each server's settings rather than deriving it from its Umbraco role, since any server can be set up to write the index.
+
+```csharp
+public sealed class SearchIndexCacheTags(ICacheTagsChanges changes, IConfiguration configuration)
+    : INotificationHandler<ContentPublishedNotification>,
+      INotificationHandler<ContentCacheRefresherNotification>
+{
+    // On the server where the editor publishes. Embedding and indexing can take minutes.
+    public void Handle(ContentPublishedNotification notification)
+        => changes.RecordAndWait(["x-search"], waitFor: "search-index", maxWait: TimeSpan.FromMinutes(5), reason: "content published");
+
+    // Servers that only read the index. "Search:WritesIndex" is this site's own setting.
+    public void Handle(ContentCacheRefresherNotification notification)
+    {
+        if (configuration.GetValue<bool>("Search:WritesIndex") is false)
+        {
+            changes.Applied("search-index");
+        }
+    }
+}
+
+// On the server that writes the index, once its queue is empty:
+changes.Applied("search-index");
+```
+
+:::caution
+`Applied` tells the package that this server serves every change recorded with that signal so far, not only the latest. Call it once everything queued before it is written, such as when the indexing queue is empty, not after each item. Keep the servers' clocks in sync: a report counts for a change recorded up to that moment by the recording server's clock.
+:::
+
+If the writing server cannot tell when a write lands, poll the index for the item's new version (an update date stored in the document, say) and report the signal once it is there.
+
 To purge your own keys by hand, use the backoffice's [Purge tab](/backoffice#purge) or the [Management API](/management-api).
