@@ -38,14 +38,17 @@ public interface ICacheTagsChanges
     /// <param name="keys">The keys to purge, as for <see cref="Record" />.</param>
     /// <param name="waitFor">The signal every server reports with <see cref="Applied" />.</param>
     /// <param name="maxWait">
-    ///     How long to wait for every server's report before the purge is sent anyway: more than zero,
-    ///     and at most <see cref="MaxWaitLimit" />.
+    ///     How long to wait for every server's report before the purge is sent anyway: at least the
+    ///     60 second ack timeout, and at most <see cref="MaxWaitLimit" />. Only reports made after the
+    ///     change count for it.
     /// </param>
     /// <param name="reason">Why, for the log and the backoffice's Changes view.</param>
     /// <returns>The change's id.</returns>
     /// <exception cref="ArgumentException">A key or the signal is not one a site may name.</exception>
-    /// <exception cref="ArgumentOutOfRangeException"><paramref name="maxWait" /> is zero, negative or longer than <see cref="MaxWaitLimit" />.</exception>
-    Guid RecordAndWait(IEnumerable<string> keys, string waitFor, TimeSpan maxWait, string? reason = null);
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="maxWait" /> is shorter than 60 seconds or longer than <see cref="MaxWaitLimit" />.</exception>
+    Guid RecordAndWait(IEnumerable<string> keys, string waitFor, TimeSpan maxWait, string? reason = null)
+        // A body, so a class that implements this interface against an earlier version still loads.
+        => throw new NotSupportedException($"{GetType().Name} does not implement {nameof(RecordAndWait)}.");
 
     /// <summary>The longest a change may wait for its signal: 15 minutes.</summary>
     public static readonly TimeSpan MaxWaitLimit = TimeSpan.FromMinutes(15);
@@ -68,9 +71,9 @@ internal sealed class CacheTagsChanges(ChangeRecorder recorder, AckProcessor ack
     public Guid RecordAndWait(IEnumerable<string> keys, string waitFor, TimeSpan maxWait, string? reason = null)
     {
         ArgumentNullException.ThrowIfNull(waitFor);
-        if (maxWait <= TimeSpan.Zero || maxWait > ICacheTagsChanges.MaxWaitLimit)
+        if (maxWait < Releaser.AckTimeout || maxWait > ICacheTagsChanges.MaxWaitLimit)
         {
-            throw new ArgumentOutOfRangeException(nameof(maxWait), maxWait, $"A change waits more than zero and at most {ICacheTagsChanges.MaxWaitLimit.TotalMinutes} minutes for its signal.");
+            throw new ArgumentOutOfRangeException(nameof(maxWait), maxWait, $"A change waits at least {Releaser.AckTimeout.TotalSeconds} seconds and at most {ICacheTagsChanges.MaxWaitLimit.TotalMinutes} minutes for its signal.");
         }
 
         return RecordChange(keys, waitFor, maxWait, reason);

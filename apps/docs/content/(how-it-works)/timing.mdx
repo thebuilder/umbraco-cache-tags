@@ -33,7 +33,7 @@ sequenceDiagram
 | Heartbeat from each server | Every 30 seconds |
 | A server counts as gone | 2 minutes without a heartbeat |
 | Wait for every server to apply a change | At most 60 seconds |
-| Wait for a site's own signal, with `RecordAndWait` | As set, at most 15 minutes |
+| Wait for a site's own signal, with `RecordAndWait` | As set, from 60 seconds to 15 minutes |
 | Wait for every server's index | At most 5 minutes |
 | Look up an item's stored sets again | 30 seconds after the release |
 | Keys per purge request | At most 500 |

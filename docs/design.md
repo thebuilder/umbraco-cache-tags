@@ -409,13 +409,19 @@ usually its cache refresher's notification handler. Without it, the purge goes a
 server reads straight from the database.
 
 A change waits for its signal as long as any other change waits for servers, 60 seconds.
-`ICacheTagsChanges.RecordAndWait(keys, waitFor, maxWait, reason)` sets a longer wait, up to 15
-minutes, for data that reaches the servers slowly, such as an external search index that embeds and
-writes each item after it is published. The wait is stored with the change's ack signal, so the
-server that releases it uses it whichever server recorded it. Data one server writes and every
-server reads is signalled by the writer once it is written, and by every other server on its content
-refresh. `Applied` completes every change recorded with the signal more than 2 seconds before it, so
-the writer reports only once everything queued before it is written.
+`ICacheTagsChanges.RecordAndWait(keys, waitFor, maxWait, reason)` sets a longer wait, from 60
+seconds up to 15 minutes, for data that reaches the servers slowly, such as an external search index
+that embeds and writes each item after it is published. The wait is stored with the change's ack
+signal, so the server that releases it uses it whichever server recorded it, once every server runs
+a version that reads it (an older one releases it at 60 seconds). Such a change counts only reports
+seen at or after its own time, never the 2 seconds before it that other changes allow: a writer that
+reports an empty queue just before a publish has not written that publish. One report completes every
+such change recorded before it, so the writer reports only once everything queued before it is
+written. Data one server writes and every server reads is signalled by the writer once it is
+written, and by every other server on its content refresh; the site names the writer in settings.
+
+Pending changes are read a page at a time, every page on each pass (up to 5,000), so changes that
+wait minutes for their signal never hide a newer change from its acknowledgements or its timeout.
 
 ```csharp
 public async Task HandleAsync(DictionaryItemSavedNotification notification, CancellationToken token)

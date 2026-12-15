@@ -85,8 +85,9 @@ public sealed class SignalWaitTests : IDisposable
     [Theory]
     [InlineData(0)]
     [InlineData(-1)]
+    [InlineData(59)]
     [InlineData(15 * 60 + 1)]
-    public void A_wait_of_nothing_or_past_fifteen_minutes_is_refused(int seconds)
+    public void A_wait_under_sixty_seconds_or_past_fifteen_minutes_is_refused(int seconds)
     {
         Assert.Throws<ArgumentOutOfRangeException>(() => _changes.RecordAndWait([SearchKey], "search-index", TimeSpan.FromSeconds(seconds)));
         Assert.Empty(_ledger.Latest(10));
@@ -104,10 +105,84 @@ public sealed class SignalWaitTests : IDisposable
         Assert.Single(_ledger.PurgesOf(id));
     }
 
+    [Fact]
+    public async Task A_report_made_just_before_a_change_that_waits_for_slow_data_does_not_count_for_it()
+    {
+        // The writer's queue was empty a moment before the editor published.
+        _changes.Applied("search-index");
+        _time.UtcNow = Noon.AddSeconds(1);
+        Guid id = _changes.RecordAndWait([SearchKey], "search-index", TimeSpan.FromMinutes(5));
+        await _acks.ProcessAsync(CancellationToken.None);
+
+        await ReleaseAt(TimeSpan.FromSeconds(2));
+        Assert.Empty(_ledger.PurgesOf(id));
+
+        // Written, and reported, after the change.
+        _time.UtcNow = Noon.AddSeconds(40);
+        _changes.Applied("search-index");
+        await _acks.ProcessAsync(CancellationToken.None);
+        await _releaser.ReleaseAsync(CancellationToken.None);
+
+        Assert.Single(_ledger.PurgesOf(id));
+    }
+
+    [Fact]
+    public async Task Many_changes_waiting_minutes_for_their_signal_do_not_hold_back_a_newer_change_past_its_timeout()
+    {
+        for (var i = 0; i < Releaser.PageSize + 50; i++)
+        {
+            _changes.RecordAndWait([SearchKey], "search-index", TimeSpan.FromMinutes(10));
+        }
+
+        _time.UtcNow = Noon.AddSeconds(1);
+        Guid newer = _changes.Record(["x-dictionary-da"], waitFor: "dictionary");
+
+        await ReleaseAt(TimeSpan.FromMinutes(2));
+
+        Assert.Single(_ledger.PurgesOf(newer));
+    }
+
+    [Fact]
+    public async Task Many_changes_waiting_minutes_for_their_signal_do_not_hide_a_newer_change_from_its_report()
+    {
+        for (var i = 0; i < 600; i++)
+        {
+            _changes.RecordAndWait([SearchKey], "search-index", TimeSpan.FromMinutes(10));
+        }
+
+        _time.UtcNow = Noon.AddSeconds(1);
+        Guid newer = _changes.Record(["x-dictionary-da"], waitFor: "dictionary");
+        _time.UtcNow = Noon.AddSeconds(5);
+        _changes.Applied("dictionary");
+        await _acks.ProcessAsync(CancellationToken.None);
+
+        await ReleaseAt(TimeSpan.FromSeconds(6));
+
+        Assert.Single(_ledger.PurgesOf(newer));
+    }
+
+    [Fact]
+    public void A_class_written_against_an_earlier_version_still_loads_and_refuses_only_the_new_method()
+    {
+        ICacheTagsChanges earlier = new EarlierChanges();
+
+        Assert.Throws<NotSupportedException>(() => earlier.RecordAndWait([SearchKey], "search-index", TimeSpan.FromMinutes(5)));
+    }
+
     private Task<int> ReleaseAt(TimeSpan afterNoon)
     {
         _time.UtcNow = Noon + afterNoon;
         return _releaser.ReleaseAsync(CancellationToken.None);
+    }
+
+    // Implements only what the interface had before RecordAndWait.
+    private sealed class EarlierChanges : ICacheTagsChanges
+    {
+        public Guid Record(IEnumerable<string> keys, string? waitFor = null, string? reason = null) => Guid.Empty;
+
+        public void Applied(string signal)
+        {
+        }
     }
 
     private sealed class NoTarget : IPurgeTarget
