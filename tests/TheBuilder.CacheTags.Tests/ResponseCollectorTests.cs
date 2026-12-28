@@ -28,6 +28,11 @@ public sealed class ResponseCollectorTests
     private static readonly Guid UnexpandedImage = new("f0000000-0000-0000-0000-000000000013");
     private static readonly Guid LinkedImage = new("f0000000-0000-0000-0000-000000000014");
 
+    private static readonly Guid WithLibrary = new("e0000000-0000-0000-0000-000000000015");
+    private static readonly Guid UnpublishedPage = new("e0000000-0000-0000-0000-000000000016");
+    private static readonly Guid Author = new("40000000-0000-0000-0000-000000000001");
+    private static readonly Guid Employer = new("40000000-0000-0000-0000-000000000002");
+
     private static readonly IApiContentRoute Route = new ApiContentRoute("/x/", new ApiContentStartItem(Guid.Empty, "site"));
 
     // What each published item's source values reference, as Umbraco's reference factories read them.
@@ -38,6 +43,9 @@ public sealed class ResponseCollectorTests
         [Deep] = [Img(DeepImage)],
         [Unexpanded] = [Img(UnexpandedImage)],
         [Linked] = [Img(LinkedImage)],
+        [WithLibrary] = [Elm(Author)],
+        [Author] = [Elm(Employer), Doc(UnpublishedPage)],
+        [Employer] = [Elm(Author)],
     };
 
     [Fact]
@@ -122,13 +130,30 @@ public sealed class ResponseCollectorTests
             CollectItem(result));
     }
 
-    private static string[] CollectItem(ApiContent result)
+    [Fact]
+    public void A_picked_library_element_brings_what_it_references_even_when_the_response_cannot_show_it_yet()
+    {
+        // The page shows nothing: the author, the employer they pick and the page the author picks may
+        // all be unpublished. Publishing any of them has to reach it. The two elements pick each other.
+        Assert.Equal(
+            [
+                "content-e0000000-0000-0000-0000-000000000015",
+                "content-e0000000-0000-0000-0000-000000000016",
+                "element-40000000-0000-0000-0000-000000000001",
+                "element-40000000-0000-0000-0000-000000000002",
+            ],
+            CollectItem(Content(WithLibrary), WithLibrary));
+    }
+
+    private static string[] CollectItem(ApiContent result) => CollectItem(result, Home);
+
+    private static string[] CollectItem(ApiContent result, Guid resolved)
     {
         ResponseCollector collector = Collector();
 
         // Umbraco records the item the request resolved; the result is what it renders.
         var http = new DefaultHttpContext();
-        http.Items["Umbraco.DeliveryApi.OutputCache.ResolvedContentItems"] = new[] { Published(Home) };
+        http.Items["Umbraco.DeliveryApi.OutputCache.ResolvedContentItems"] = new[] { Published(resolved) };
         return collector.Collect(result, http, new DeliveryEndpoint(Media: false, Listing: false)).Order(StringComparer.Ordinal).ToArray();
     }
 
@@ -156,6 +181,7 @@ public sealed class ResponseCollectorTests
             reader,
             Fake.Of<IPublishedContentCache>((method, args) => method.Name == "GetById" && args[0] is Guid key && Sources.ContainsKey(key) ? Published(key) : null),
             Fake.Of<IPublishedMediaCache>(),
+            Fake.Of<IPublishedElements>((method, args) => args[0] is Guid key && Sources.ContainsKey(key) ? Published(key) : null),
             Fake.Of<IVariationContextAccessor>(),
             Fake.Of<IApiContentPathResolver>(),
             Fake.Of<IApiMediaQueryService>(),
@@ -185,6 +211,8 @@ public sealed class ResponseCollectorTests
 
     private static GuidUdi Doc(Guid id) => new(Umbraco.Cms.Core.Constants.UdiEntityType.Document, id);
 
+    private static GuidUdi Elm(Guid id) => new("element", id);
+
     private static GuidUdi Img(Guid id) => new(Umbraco.Cms.Core.Constants.UdiEntityType.Media, id);
 
     private static string[] Collect(string query)
@@ -193,6 +221,7 @@ public sealed class ResponseCollectorTests
             null!,
             Fake.Of<IPublishedContentCache>((method, args) => method.Name == "GetById" && args[0] is Guid key && key == Articles ? Item(key) : null),
             Fake.Of<IPublishedMediaCache>(),
+            Fake.Of<IPublishedElements>(),
             Fake.Of<IVariationContextAccessor>(),
             Fake.Of<IApiContentPathResolver>(),
             Fake.Of<IApiMediaQueryService>(),

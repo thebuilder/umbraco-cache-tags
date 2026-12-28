@@ -17,6 +17,7 @@ internal sealed class ResponseCollector(
     ReferenceReader reader,
     IPublishedContentCache contentCache,
     IPublishedMediaCache mediaCache,
+    IPublishedElements elements,
     IVariationContextAccessor variationContext,
     IApiContentPathResolver contentPaths,
     IApiMediaQueryService mediaQuery,
@@ -39,6 +40,7 @@ internal sealed class ResponseCollector(
         }
 
         CollectReferences(http, rendered, keys);
+        ReadElements(keys);
         if (endpoint.Listing)
         {
             keys.UnionWith(ListingSelectors.For(
@@ -107,7 +109,40 @@ internal sealed class ResponseCollector(
         {
             ReadRendered(rendered, variationContext.VariationContext?.Culture, keys);
         }
+
+        ReadElements(keys);
     }
+
+    // A picked library element is always rendered with its properties, whatever the request expands, and
+    // so are the elements it picks. What they reference includes picks that are not published yet, which
+    // the result does not show.
+    private void ReadElements(ISet<string> keys)
+    {
+        var unread = new Queue<string>(keys.Where(IsElement));
+        if (unread.Count == 0)
+        {
+            return;
+        }
+
+        var culture = variationContext.VariationContext?.Culture;
+        while (unread.TryDequeue(out var next))
+        {
+            if (elements.Get(Guid.Parse(next[CacheKeys.ElementPrefix.Length..])) is not { } element)
+            {
+                continue;
+            }
+
+            foreach (var reference in reader.Read(element, culture))
+            {
+                if (keys.Add(reference) && IsElement(reference))
+                {
+                    unread.Enqueue(reference);
+                }
+            }
+        }
+    }
+
+    private static bool IsElement(string key) => key.StartsWith(CacheKeys.ElementPrefix, StringComparison.Ordinal);
 
     // An expanded item renders its properties, and so what they reference, at any depth of
     // expansion. Only the items the result shows with their properties count: a link, or a picker
@@ -143,13 +178,19 @@ internal sealed class ResponseCollector(
     ///     The types of the given items, which a change to any of them purges: a document's within its
     ///     site root, so another root's changes do not reach it. An item that is not in the published
     ///     cache (not published yet, or gone) keeps its own key: its publish plans that key, and its type
-    ///     is unknown here.
+    ///     is unknown here. Library elements share one key.
     /// </summary>
     public SortedSet<string> TypeKeys(IEnumerable<string> itemKeys)
     {
         var types = new SortedSet<string>(StringComparer.Ordinal);
         foreach (var key in itemKeys)
         {
+            if (IsElement(key))
+            {
+                types.Add(CacheKeys.Elements);
+                continue;
+            }
+
             IPublishedContent? item = key.StartsWith(CacheKeys.MediaPrefix, StringComparison.Ordinal)
                 ? mediaCache.GetById(Guid.Parse(key[CacheKeys.MediaPrefix.Length..]))
                 : contentCache.GetById(Guid.Parse(key[CacheKeys.ContentPrefix.Length..]));

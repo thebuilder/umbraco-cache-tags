@@ -15,6 +15,12 @@ internal enum ChangeKind
     MediaMoved,
     MediaTrashed,
     MediaDeleted,
+
+    // Library elements, from Umbraco 18.
+    ElementPublished,
+    ElementUnpublished,
+    ElementTrashed,
+    ElementDeleted,
     TypesChanged,
     Everything,
 
@@ -42,7 +48,7 @@ internal enum ChangeStage
 /// <param name="Id">The event id, also sent with the purge so a frontend can ignore a repeat.</param>
 /// <param name="CreatedUtc">When it happened.</param>
 /// <param name="Kind">What happened.</param>
-/// <param name="Items">The documents or media affected.</param>
+/// <param name="Items">The documents, media or library elements affected.</param>
 /// <param name="TypeAliases">For <see cref="ChangeKind.TypesChanged" />: the content and media types whose output changed.</param>
 /// <param name="Cultures">The cultures that changed, or <c>null</c> for all.</param>
 /// <param name="Reason">Why, for the log and the backoffice's Changes view (for example "language da-DK saved").</param>
@@ -92,7 +98,7 @@ internal sealed record Change(
 internal sealed record ChangedItem(Guid Key, string TypeAlias, Guid ParentKey, Guid? OldParentKey = null, bool RouteChanged = false, IReadOnlyList<Guid>? Ancestors = null, IReadOnlyList<Guid>? Roots = null);
 
 /// <summary>The keys a change purges. Every response carries the keys of what it shows, so these reach it.</summary>
-/// <param name="Keys">Item keys (<c>content-</c>, <c>media-</c>), selector keys (<c>type-</c>, <c>children-</c>, <c>search-</c>) and a site's own <c>x-</c> keys.</param>
+/// <param name="Keys">Item keys (<c>content-</c>, <c>media-</c>, <c>element-</c>), selector keys (<c>type-</c>, <c>children-</c>, <c>search-</c>) and a site's own <c>x-</c> keys.</param>
 /// <param name="Everything">Purge every response (<c>umbraco</c>), because the change is too wide to list.</param>
 /// <param name="Roots">
 ///     The site roots the changed documents are under, or were before a move. A target limited to other

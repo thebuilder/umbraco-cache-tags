@@ -7,10 +7,18 @@ internal static class CacheKeys
 {
     public const string ContentPrefix = "content-";
     public const string MediaPrefix = "media-";
+    public const string ElementPrefix = "element-";
     public const string TypePrefix = "type-";
     public const string ChildrenPrefix = "children-";
     public const string SearchPrefix = "search-";
     public const string All = "umbraco";
+
+    /// <summary>
+    ///     Stands for the library elements of a response that shows too many items to list and has no
+    ///     stored set, as <c>type-</c> keys do for its documents and media. Every change to a library
+    ///     element plans it.
+    /// </summary>
+    public const string Elements = SearchPrefix + "elements";
 
     /// <summary>
     ///     The prefix of a stored set of items (<c>set-3f9a…</c>): a response showing more items than
@@ -27,6 +35,8 @@ internal static class CacheKeys
     public static string Content(Guid key) => ContentPrefix + key.ToString("D");
 
     public static string Media(Guid key) => MediaPrefix + key.ToString("D");
+
+    public static string Element(Guid key) => ElementPrefix + key.ToString("D");
 
     public static string Type(string alias) => TypePrefix + alias.ToLowerInvariant();
 
@@ -46,7 +56,7 @@ internal static class CacheKeys
 
     /// <summary>Whether a key names one item (expired at once) rather than a set of responses.</summary>
     public static bool IsItem(string key)
-        => key.StartsWith(ContentPrefix, StringComparison.Ordinal) || key.StartsWith(MediaPrefix, StringComparison.Ordinal);
+        => ItemPrefixOf(key) is not null;
 
     /// <summary>Whether a key names a stored set of items (<c>set-</c>).</summary>
     public static bool IsSet(string key) => key.StartsWith(SetPrefix, StringComparison.Ordinal);
@@ -73,8 +83,8 @@ internal static class CacheKeys
 
     /// <summary>
     ///     Whether a site may name this key: a custom key (<c>x-</c> and lowercase letters, digits and
-    ///     hyphens, at most <see cref="MaxCustomKeyLength" /> characters), a <c>content-</c> or
-    ///     <c>media-</c> key of an item, or <c>umbraco</c> (everything).
+    ///     hyphens, at most <see cref="MaxCustomKeyLength" /> characters), a <c>content-</c>,
+    ///     <c>media-</c> or <c>element-</c> key of an item, or <c>umbraco</c> (everything).
     /// </summary>
     public static bool IsNameable(string key)
     {
@@ -90,10 +100,7 @@ internal static class CacheKeys
                 && key.All(c => char.IsAsciiLetterLower(c) || char.IsAsciiDigit(c) || c == '-');
         }
 
-        var prefix = key.StartsWith(ContentPrefix, StringComparison.Ordinal) ? ContentPrefix
-            : key.StartsWith(MediaPrefix, StringComparison.Ordinal) ? MediaPrefix
-            : null;
-        return prefix is not null && Guid.TryParseExact(key[prefix.Length..], "D", out Guid id) && key == prefix + id.ToString("D");
+        return ItemPrefixOf(key) is { } prefix && Guid.TryParseExact(key[prefix.Length..], "D", out Guid id) && key == prefix + id.ToString("D");
     }
 
     /// <summary>
@@ -106,6 +113,12 @@ internal static class CacheKeys
             || (IsSet(key)
                 && key.Length == SetPrefix.Length + 32
                 && key.AsSpan(SetPrefix.Length).ContainsAnyExcept("0123456789abcdef") is false);
+
+    private static string? ItemPrefixOf(string key)
+        => key.StartsWith(ContentPrefix, StringComparison.Ordinal) ? ContentPrefix
+            : key.StartsWith(MediaPrefix, StringComparison.Ordinal) ? MediaPrefix
+            : key.StartsWith(ElementPrefix, StringComparison.Ordinal) ? ElementPrefix
+            : null;
 
     /// <summary>Applies the configured prefix to a key, for the header and the purge payload.</summary>
     public static string WithPrefix(string prefix, string key) => prefix.Length == 0 ? key : prefix + key;

@@ -63,6 +63,23 @@ public sealed class OutputWalkerTests
     }
 
     [Fact]
+    public void Collects_an_element_picked_from_the_library_and_not_the_one_a_block_holds()
+    {
+        var library = new Guid("40000000-0000-0000-0000-000000000001");
+#pragma warning disable CS0618
+        var picked = new ApiElement(library, "author", new Dictionary<string, object?> { ["image"] = new[] { new ApiMedia(Image, "Image 1", "Image", "/media/1.png", ".png", 1, 1, 1, new Dictionary<string, object?>()) } });
+        var block = new ApiElement(Block, "authorBlock", new Dictionary<string, object?> { ["author"] = new IApiElement[] { picked } });
+#pragma warning restore CS0618
+        var keys = new HashSet<string>();
+
+        OutputWalker.Collect(Content(Page, new Dictionary<string, object?> { ["blocks"] = new ApiBlockListModel([new ApiBlockItem(block, null)]) }), keys);
+
+        Assert.Equal(
+            ["content-10000000-0000-0000-0000-000000000002", "element-40000000-0000-0000-0000-000000000001", "media-20000000-0000-0000-0000-000000000001"],
+            keys.Order(StringComparer.Ordinal));
+    }
+
+    [Fact]
     public void Counts_as_rendered_only_the_documents_shown_with_their_properties_at_any_depth()
     {
         var markup = $"<p><a href=\"/f/\" data-destination-id=\"{InMarkup}\" data-link-type=\"Content\">F</a></p>";

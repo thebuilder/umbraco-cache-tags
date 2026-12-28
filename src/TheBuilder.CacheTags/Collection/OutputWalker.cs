@@ -7,10 +7,10 @@ using Umbraco.Cms.Core.Models.DeliveryApi;
 namespace TheBuilder.CacheTags.Collection;
 
 /// <summary>
-///     Collects the documents and media a Delivery API result shows, and the types of everything it
-///     renders (documents, media and block elements), by walking the result objects.
-///     Only the Delivery API's own model types are walked, so a custom value converter is covered when
-///     it emits them. Block elements are walked into but not collected: they are not publish targets.
+///     Collects the documents, media and library elements a Delivery API result shows, by walking the
+///     result objects. Only the Delivery API's own model types are walked, so a custom value converter is
+///     covered when it emits them. A block's element is walked into but not collected: it is part of the
+///     item and is not published on its own. Any other element is one picked from the library.
 /// </summary>
 internal static partial class OutputWalker
 {
@@ -51,6 +51,7 @@ internal static partial class OutputWalker
                 WalkProperties(media.Properties, keys, rendered, depth);
                 return;
             case IApiElement element:
+                keys.Add(CacheKeys.Element(element.Id));
                 WalkProperties(element.Properties, keys, rendered, depth);
                 return;
             case ApiLink link:
@@ -67,8 +68,7 @@ internal static partial class OutputWalker
                 Walk(blockGrid.Items, keys, rendered, depth + 1);
                 return;
             case ApiBlockGridItem gridItem:
-                Walk(gridItem.Content, keys, rendered, depth + 1);
-                Walk(gridItem.Settings, keys, rendered, depth + 1);
+                WalkBlock(gridItem, keys, rendered, depth);
                 foreach (ApiBlockGridArea area in gridItem.Areas)
                 {
                     Walk(area.Items, keys, rendered, depth + 1);
@@ -76,8 +76,7 @@ internal static partial class OutputWalker
 
                 return;
             case ApiBlockItem block:
-                Walk(block.Content, keys, rendered, depth + 1);
-                Walk(block.Settings, keys, rendered, depth + 1);
+                WalkBlock(block, keys, rendered, depth);
                 return;
             case RichTextModel richText:
                 ScanMarkup(richText.Markup, keys);
@@ -108,6 +107,15 @@ internal static partial class OutputWalker
         if (type.IsGenericType && type.GetProperty("Items")?.GetValue(value) is IEnumerable items)
         {
             Walk(items, keys, rendered, depth + 1);
+        }
+    }
+
+    private static void WalkBlock(ApiBlockItem block, ISet<string> keys, ISet<Guid>? rendered, int depth)
+    {
+        WalkProperties(block.Content.Properties, keys, rendered, depth + 1);
+        if (block.Settings is { } settings)
+        {
+            WalkProperties(settings.Properties, keys, rendered, depth + 1);
         }
     }
 
