@@ -2,7 +2,7 @@ using TheBuilder.CacheTags.Keys;
 
 namespace TheBuilder.CacheTags.Ledger;
 
-/// <summary>What happened, on the server where it happened.</summary>
+/// <summary>What happened, on the server where it happened. The ledger stores the number, so new kinds go last.</summary>
 internal enum ChangeKind
 {
     Published,
@@ -15,17 +15,17 @@ internal enum ChangeKind
     MediaMoved,
     MediaTrashed,
     MediaDeleted,
+    TypesChanged,
+    Everything,
+
+    /// <summary>Keys a site or a person named (<c>ICacheTagsChanges</c>): custom output, or a manual purge.</summary>
+    Custom,
 
     // Library elements, from Umbraco 18.
     ElementPublished,
     ElementUnpublished,
     ElementTrashed,
     ElementDeleted,
-    TypesChanged,
-    Everything,
-
-    /// <summary>Keys a site or a person named (<c>ICacheTagsChanges</c>): custom output, or a manual purge.</summary>
-    Custom,
 }
 
 /// <summary>Where a recorded change is on its way to the frontends.</summary>
