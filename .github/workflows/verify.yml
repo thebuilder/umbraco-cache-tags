@@ -205,6 +205,12 @@ jobs:
             output-cache: "true"
             umbraco: ""
             framework: net10.0
+          # Umbraco 18 runs the .NET 10 build, which is compiled against 17. A member Umbraco moved in
+          # between is only missing here: the unit tests compile the package against the version they test.
+          - name: Umbraco 18
+            output-cache: "true"
+            umbraco: 18.4.0
+            framework: net10.0
           # Umbraco 19, where listings come from Umbraco Search. It does not fail the change yet: on
           # 19.0.0-rc2, two publishes of one item in quick succession (case 11 and its undo) can leave
           # Umbraco Search's published index on the first, so that change waits out the index timeout.

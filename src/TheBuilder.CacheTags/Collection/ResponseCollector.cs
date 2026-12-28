@@ -86,7 +86,7 @@ internal sealed class ResponseCollector(
         var culture = variationContext.VariationContext?.Culture;
         foreach (IPublishedContent item in resolved)
         {
-            keys.Add(item.ItemType == PublishedItemType.Media ? CacheKeys.Media(item.Key) : CacheKeys.Content(item.Key));
+            keys.Add(item.GetItemType() == PublishedItemType.Media ? CacheKeys.Media(item.Key) : CacheKeys.Content(item.Key));
             keys.UnionWith(reader.Read(item, culture));
         }
 
@@ -157,7 +157,7 @@ internal sealed class ResponseCollector(
             {
                 types.Add(key);
             }
-            else if (item.ItemType == PublishedItemType.Content && roots.OfPath(item.Path) is { } root)
+            else if (item.GetItemType() == PublishedItemType.Content && roots.OfPath(item.Path) is { } root)
             {
                 // Its root's type key, which only a change under that root plans.
                 types.Add(CacheKeys.Type(item.ContentType.Alias, root));
