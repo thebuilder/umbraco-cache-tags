@@ -1116,6 +1116,14 @@ async function main() {
       lines.push(`  FAIL  ${message(error)}`);
     } finally {
       try {
+        // Let Umbraco index the case's own changes before undoing them. On Umbraco 19, publishing an
+        // item again while its last publish is still being indexed can leave the index on the first.
+        await delivered();
+      } catch (error) {
+        ok = false;
+        lines.push(`  FAIL  ${message(error)}`);
+      }
+      try {
         await testCase.undo();
         // Let the undo's own purges land before the next case takes its baseline.
         await sleep(1000);
