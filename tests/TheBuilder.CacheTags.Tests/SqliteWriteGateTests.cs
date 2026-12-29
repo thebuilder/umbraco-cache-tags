@@ -133,9 +133,11 @@ public sealed class SqliteWriteGateTests : IDisposable
             failed.Connection!.Close();
         }
 
-        var watch = System.Diagnostics.Stopwatch.StartNew();
+        // Timed on the worker: a busy test run can take over a second to give the task a thread.
+        var watch = new System.Diagnostics.Stopwatch();
         await Task.Run(() =>
         {
+            watch.Start();
             Database site = Open(gate);
             site.BeginTransaction();
             site.Execute("INSERT INTO siteRows (x) VALUES (1)");
@@ -156,8 +158,13 @@ public sealed class SqliteWriteGateTests : IDisposable
         failed.ExecuteScalar<int>("SELECT COUNT(*) FROM siteRows");
         failed.Connection!.Close();
 
-        var watch = System.Diagnostics.Stopwatch.StartNew();
-        await Task.Run(() => package.Write(db => db.Execute("INSERT INTO packageRows (x) VALUES (1)"))).WaitAsync(TimeSpan.FromSeconds(10));
+        // Timed on the worker: a busy test run can take over a second to give the task a thread.
+        var watch = new System.Diagnostics.Stopwatch();
+        await Task.Run(() =>
+        {
+            watch.Start();
+            package.Write(db => db.Execute("INSERT INTO packageRows (x) VALUES (1)"));
+        }).WaitAsync(TimeSpan.FromSeconds(10));
 
         Assert.True(watch.Elapsed < TimeSpan.FromSeconds(1), $"The write waited {watch.Elapsed} for a transaction that had ended.");
     }
