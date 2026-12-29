@@ -23,9 +23,27 @@ internal sealed class TestDatabase : IDisposable
         Sql = _migrated.Database;
 
         IUmbracoDatabase umbracoDatabase = Fake.Forwarding<IUmbracoDatabase>(Sql);
-        IScope scope = Fake.Of<IScope>((method, _) => method.Name == "get_Database" ? umbracoDatabase : null);
+        IScope scope = Fake.Of<IScope>((method, _) =>
+        {
+            if (method.Name == nameof(IScope.Dispose))
+            {
+                Monitor.Exit(umbracoDatabase);
+            }
+
+            return method.Name == "get_Database" ? umbracoDatabase : null;
+        });
         Package = new PackageDatabase(
-            Fake.Of<IScopeProvider>((method, _) => method.Name == nameof(IScopeProvider.CreateScope) ? scope : null),
+            Fake.Of<IScopeProvider>((method, _) =>
+            {
+                if (method.Name != nameof(IScopeProvider.CreateScope))
+                {
+                    return null;
+                }
+
+                // Every scope shares the one connection, which two threads cannot use at once.
+                Monitor.Enter(umbracoDatabase);
+                return scope;
+            }),
             Fake.Of<IRuntimeState>((method, _) => method.Name == "get_Level" ? (installed ? RuntimeLevel.Run : RuntimeLevel.Boot) : null),
             Fake.Of<IKeyValueService>((method, _) => method.Name == nameof(IKeyValueService.GetValue) ? new CacheTagsMigrationPlan().FinalState : null));
     }

@@ -35,9 +35,9 @@ case-sensitively, so a key that differed only in case would behave differently p
   another app using the same names.
 - These names deliberately differ from Umbraco's own output cache tags (`umb-dapi-content-{key}`),
   which are internal to Umbraco. The package adds its own keys to Umbraco's output cache entries
-  and evicts by those, so the two never need to match. It tags each entry directly, as well as
-  through Umbraco's tag provider (`OutputCacheTags`), which Umbraco asks once per item: a listing
-  with no items would otherwise be cached untagged, and publishing its first item would not evict it.
+  and evicts by those, so the two never need to match. It tags each entry directly rather than
+  through Umbraco's tag provider, which Umbraco asks once per item: a listing with no items would
+  otherwise be cached untagged, and publishing its first item would not evict it.
 
 ## The response header
 
@@ -348,11 +348,14 @@ The server where a change happens plans it as keys, in `PurgePlanner`:
    is still cached. Released changes and sent or set-aside purges are pruned after 7 days, and key sets
    unseen for 90 days are pruned and purged.
 
-The delivery worker and the heartbeat log an error and carry on, so neither stops the site. Settings
+Purges are sent in a loop of their own (`PurgeWorker`), so a target that is slow to answer does not
+hold up this server's acks and evictions (`DeliveryWorker`), which the other servers wait for.
+
+Both loops and the heartbeat log an error and carry on, so none of them stops the site. Settings
 that fail validation at start stop the site; settings that become invalid on a reload of
 appsettings are logged once, and the last valid settings stay in use until they are fixed.
 
-Heartbeats and acks go through the internal `IAckTransport`, which keeps them in the database.
+Heartbeats and acks go through `DatabaseAckTransport`, which keeps them in the database.
 
 A server that has just started applies other servers' changes only once Umbraco's instruction job
 first runs, about a minute after start; a change made in that minute waits for it (or the ack

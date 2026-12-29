@@ -29,7 +29,7 @@ internal sealed record ChangeEntry(
     PurgePlan Plan,
     IReadOnlyList<Purge> Purges);
 
-internal sealed class CacheTagsChangeLog(LedgerStore ledger, IAckTransport transport) : ICacheTagsChangeLog
+internal sealed class CacheTagsChangeLog(LedgerStore ledger, DatabaseAckTransport transport) : ICacheTagsChangeLog
 {
     /// <summary>The latest changes, newest first: what each planned, who applied and indexed it, and its purges.</summary>
     public async Task<IReadOnlyList<ChangeEntry>> ChangesAsync(int take, CancellationToken cancellationToken)

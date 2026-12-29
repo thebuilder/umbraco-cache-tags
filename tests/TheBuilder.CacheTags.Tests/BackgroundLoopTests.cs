@@ -4,6 +4,9 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using TheBuilder.CacheTags.Configuration;
 using TheBuilder.CacheTags.Delivery;
+using TheBuilder.CacheTags.Ledger;
+using TheBuilder.CacheTags.Storage;
+using TheBuilder.CacheTags.Targets;
 
 namespace TheBuilder.CacheTags.Tests;
 
@@ -24,32 +27,6 @@ public sealed class BackgroundLoopTests
         }
     }
 
-    /// <summary>Records heartbeats; nothing else is used.</summary>
-    private sealed class Beats : IAckTransport
-    {
-        private int _count;
-
-        public int Count => _count;
-
-        public Task HeartbeatAsync(string server, DateTime firstSeenUtc, DateTime nowUtc, CancellationToken cancellationToken = default)
-        {
-            Interlocked.Increment(ref _count);
-            return Task.CompletedTask;
-        }
-
-        public Task LeaveAsync(string server, CancellationToken cancellationToken = default) => Task.CompletedTask;
-
-        public Task<IReadOnlyCollection<ServerPresence>> GetServersAsync(CancellationToken cancellationToken = default) => throw new NotSupportedException();
-
-        public Task AckAsync(string server, IReadOnlyCollection<Guid> changeIds, DateTime ackedUtc, CancellationToken cancellationToken = default) => throw new NotSupportedException();
-
-        public Task<IReadOnlyDictionary<Guid, IReadOnlyList<ServerAck>>> GetAcksAsync(IReadOnlyCollection<Guid> changeIds, CancellationToken cancellationToken = default) => throw new NotSupportedException();
-
-        public Task IndexedAsync(string server, IReadOnlyCollection<Guid> changeIds, DateTime indexedUtc, CancellationToken cancellationToken = default) => throw new NotSupportedException();
-
-        public Task PruneAsync(DateTime cutoffUtc, CancellationToken cancellationToken = default) => throw new NotSupportedException();
-    }
-
     [Fact]
     public async Task The_delivery_worker_keeps_running_when_its_settings_cannot_be_read()
     {
@@ -57,7 +34,7 @@ public sealed class BackgroundLoopTests
         var fail = true;
         var options = new TestOptions(() => fail ? throw Invalid() : new CacheTagsOptions());
         var signal = new DeliverySignal();
-        var worker = new DeliveryWorker(database.Package, null!, null!, null!, null!, null!, signal, options, NullLogger<DeliveryWorker>.Instance);
+        var worker = new DeliveryWorker(database.Package, null!, null!, null!, null!, signal, options, NullLogger<DeliveryWorker>.Instance);
 
         await worker.StartAsync(CancellationToken.None);
         try
@@ -75,22 +52,88 @@ public sealed class BackgroundLoopTests
         }
     }
 
+    /// <summary>A target that never answers.</summary>
+    private sealed class HangingTarget : IPurgeTarget
+    {
+        public TaskCompletionSource Reached { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public string Type => "hanging";
+
+        public async Task<string?> SendAsync(PurgeRequest request, CacheTagsTargetOptions target, CancellationToken cancellationToken)
+        {
+            Reached.TrySetResult();
+            await Task.Delay(Timeout.Infinite, cancellationToken);
+            return null;
+        }
+    }
+
+    [Fact]
+    public async Task Changes_are_released_while_a_target_does_not_answer()
+    {
+        using var database = new TestDatabase();
+        using var notInstalled = new TestDatabase(installed: false);
+        TimeProvider time = TimeProvider.System;
+        var options = new TestOptions(new CacheTagsOptions { Targets = { ["frontend"] = new CacheTagsTargetOptions { Type = "hanging" } } });
+        var ledger = new LedgerStore(database.Package);
+        var keySets = new KeySetStore(database.Package);
+        var transport = new DatabaseAckTransport(database.Package);
+        var identity = new ServerIdentity(time);
+        var signal = new DeliverySignal();
+        var target = new HangingTarget();
+        var eviction = new OutputCacheEviction(Fake.Of<IServiceProvider>());
+        var targets = new PurgeTargets(options, null!, notInstalled.Package, [target], new ConfigurationBuilder().Build(), time, NullLogger<PurgeTargets>.Instance);
+        var recorder = new ChangeRecorder(new PurgePlanner(new PurgePlannerTests.Tree()), database.Package, ledger, identity, signal, options, NullLogger<ChangeRecorder>.Instance);
+        var acks = new AckProcessor(ledger, keySets, eviction, transport, identity, signal, options, time, NullLogger<AckProcessor>.Instance);
+        var changes = new CacheTagsChanges(recorder, acks, time);
+        var delivery = new DeliveryWorker(
+            database.Package,
+            recorder,
+            acks,
+            new IndexStage(ledger, transport, null!, eviction, identity, targets, options, time, NullLogger<IndexStage>.Instance),
+            new Releaser(ledger, keySets, transport, identity, targets, options, time, NullLogger<Releaser>.Instance),
+            signal,
+            options,
+            NullLogger<DeliveryWorker>.Instance);
+        var purges = new PurgeWorker(
+            database.Package,
+            new PurgeSender(ledger, [target], targets, identity, options, time, NullLogger<PurgeSender>.Instance),
+            signal,
+            options,
+            NullLogger<PurgeWorker>.Instance);
+
+        await delivery.StartAsync(CancellationToken.None);
+        await purges.StartAsync(CancellationToken.None);
+        try
+        {
+            changes.Record(["x-first"]);
+            await target.Reached.Task.WaitAsync(Patience);
+
+            changes.Record(["x-second"]);
+            await Until(() => ledger.Latest(10).Count(change => change.Stage == ChangeStage.Released) == 2);
+        }
+        finally
+        {
+            await delivery.StopAsync(CancellationToken.None);
+            await purges.StopAsync(CancellationToken.None);
+        }
+    }
+
     [Fact]
     public async Task The_heartbeat_beats_again_once_its_settings_can_be_read()
     {
         using var database = new TestDatabase();
         var fail = true;
         var options = new TestOptions(() => fail ? throw Invalid() : new CacheTagsOptions());
-        var beats = new Beats();
+        var transport = new DatabaseAckTransport(database.Package);
         var time = new FastTime();
-        var heartbeat = new Heartbeat(beats, database.Package, new ServerIdentity(time), options, time, NullLogger<Heartbeat>.Instance);
+        var heartbeat = new Heartbeat(transport, database.Package, new ServerIdentity(time), options, time, NullLogger<Heartbeat>.Instance);
 
         await heartbeat.StartAsync(CancellationToken.None);
         try
         {
             await Until(() => options.Reads >= 1);
             fail = false;
-            await Until(() => beats.Count >= 1);
+            await Until(() => transport.GetServersAsync().Result.Count == 1);
 
             Assert.False(heartbeat.ExecuteTask!.IsCompleted);
         }

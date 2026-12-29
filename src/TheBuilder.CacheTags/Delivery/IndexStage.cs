@@ -15,7 +15,7 @@ namespace TheBuilder.CacheTags.Delivery;
 /// </summary>
 internal sealed class IndexStage(
     LedgerStore ledger,
-    IAckTransport transport,
+    DatabaseAckTransport transport,
     LocalDeliveryIndex index,
     OutputCacheEviction eviction,
     ServerIdentity identity,

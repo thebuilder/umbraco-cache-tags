@@ -18,7 +18,7 @@ namespace TheBuilder.CacheTags.Delivery;
 internal sealed class Releaser(
     LedgerStore ledger,
     KeySetStore keySets,
-    IAckTransport transport,
+    DatabaseAckTransport transport,
     ServerIdentity identity,
     PurgeTargets targets,
     IOptionsMonitor<CacheTagsOptions> options,
