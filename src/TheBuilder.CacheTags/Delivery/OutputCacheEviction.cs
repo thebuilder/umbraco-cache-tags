@@ -5,7 +5,7 @@ namespace TheBuilder.CacheTags.Delivery;
 
 /// <summary>
 ///     Evicts responses from this server's Delivery API output cache, when output caching is on. The
-///     package tags each cached entry with the keys of what it shows (see <c>OutputCacheTags</c>).
+///     package tags each cached entry with the keys of what it shows (see <c>CacheKeyResultFilter</c>).
 /// </summary>
 internal sealed class OutputCacheEviction(IServiceProvider services)
 {

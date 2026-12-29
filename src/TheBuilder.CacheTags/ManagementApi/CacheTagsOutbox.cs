@@ -30,7 +30,7 @@ internal sealed class CacheTagsOutbox(LedgerStore ledger, DeliverySignal signal,
         var retried = ledger.Retry(purgeId, time.GetUtcNow().UtcDateTime);
         if (retried)
         {
-            signal.Wake();
+            signal.WakePurges();
         }
 
         return retried;

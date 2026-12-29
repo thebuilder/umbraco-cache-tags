@@ -26,9 +26,6 @@ internal sealed class CacheKeyResultFilter(
     CacheTagsResponse named,
     KeySetWriter keySets) : IAsyncResultFilter
 {
-    /// <summary>Where the response's keys for Umbraco's output cache are kept for the rest of the request.</summary>
-    public const string OutputCacheTagsItem = "TheBuilder.CacheTags.OutputCacheTags";
-
     public async Task OnResultExecutionAsync(ResultExecutingContext context, ResultExecutionDelegate next)
     {
         CacheTagsOptions settings = options.CurrentValue;
@@ -91,14 +88,12 @@ internal sealed class CacheKeyResultFilter(
         // limit. Umbraco's output cache has no limit, so its entry is tagged with every key, each item
         // included, and a purge of an item evicts it without the item's sets.
         http.Response.Headers[settings.HeaderName] = string.Join(", ", header.Take(settings.MaxHeaderKeys).Select(key => CacheKeys.WithPrefix(settings.KeyPrefix, key)));
-        IReadOnlyList<string> keys = tags.All;
-        http.Items[OutputCacheTagsItem] = keys;
 
-        // Umbraco asks OutputCacheTags for tags once per item it resolved, so a listing with no items
-        // (a search nothing matches yet, a type with no published items) would be cached untagged, and
-        // no purge could evict it: publishing its first item would leave it empty until it expired.
-        // Tagging the output cache entry directly covers every response.
-        http.Features.Get<IOutputCacheFeature>()?.Context.Tags.UnionWith(keys);
+        // The entry is tagged directly, not through Umbraco's IDeliveryApiOutputCacheTagProvider, which
+        // is asked once per item Umbraco resolved: a listing with no items (a search nothing matches yet,
+        // a type with no published items) would be cached untagged, and publishing its first item would
+        // leave it empty until it expired.
+        http.Features.Get<IOutputCacheFeature>()?.Context.Tags.UnionWith(tags.All);
     }
 
     /// <summary>
