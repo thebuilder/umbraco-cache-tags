@@ -10,7 +10,7 @@ A response carries the key of every document, media item and library element it 
 ## Two sources
 
 ```mermaid
-flowchart LR
+flowchart TD
     R[A Delivery API response] --> J[The JSON it returns]
     R --> P[The published values of<br/>the items it renders]
     J -->|every document, media<br/>item and link in it| K[Keys]
