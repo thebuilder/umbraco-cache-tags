@@ -13,8 +13,8 @@ importers:
   apps/docs:
     dependencies:
       '@thebuilder/umbraco-docs':
-        specifier: ^1.10.0
-        version: 1.10.0(@types/node@26.6.6)(blume@2.2.7(@shikijs/themes@4.6.0)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(@vercel/functions@3.11.0)(csstype@3.2.3)(prettier@3.9.10)(vite@8.3.6(@types/node@26.6.6)(jiti@2.7.0)(yaml@2.9.1))(yaml@2.9.1))(vgpu@0.6.0)
+        specifier: ^1.12.0
+        version: 1.12.0(@types/node@26.6.6)(blume@2.2.7(@shikijs/themes@4.6.0)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(@vercel/functions@3.11.0)(csstype@3.2.3)(prettier@3.9.10)(vite@8.3.6(@types/node@26.6.6)(jiti@2.7.0)(yaml@2.9.1))(yaml@2.9.1))(vgpu@0.6.0)
       blume:
         specifier: ^2.2.7
         version: 2.2.7(@shikijs/themes@4.6.0)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(@vercel/functions@3.11.0)(csstype@3.2.3)(prettier@3.9.10)(vite@8.3.6(@types/node@26.6.6)(jiti@2.7.0)(yaml@2.9.1))(yaml@2.9.1)
@@ -1399,8 +1399,8 @@ packages:
       csstype:
         optional: true
 
-  '@thebuilder/umbraco-docs@1.10.0':
-    resolution: {integrity: sha512-9o08kNUPdzSiJbln7XhDsPwihm1n65l8Nw/a3oObb9MSuxDPOoJhbXthlpgiW3s8K+gof1r2/yjl3EFHLdCzHw==}
+  '@thebuilder/umbraco-docs@1.12.0':
+    resolution: {integrity: sha512-Iq2htIwRYq9+yjLNSWaIn1PLEsfPS2+uZ+IqBtjC3VNQHsyOnE686cSC6jaal1Ej2vE+RxElJ/3fWJUeRrwy8g==}
     engines: {node: '>=22.12'}
     hasBin: true
     peerDependencies:
@@ -2840,6 +2840,7 @@ packages:
   glob@13.0.7:
     resolution: {integrity: sha512-wfsFgXQ8A3SEI9XGf7Nl3Y9l7ffSrGh7SUCT7vU/2CzYPep9kjxAn1S40F9OPKxAMGCVl7HtNlJhrCJUeUq83g==}
     engines: {node: 18 || 20 || >=22}
+    deprecated: Old versions of glob are not supported, and contain widely publicized security vulnerabilities, which have been fixed in the current version. Please update. Support for old versions may be purchased (at exorbitant rates) by contacting i@izs.me
 
   gopd@1.2.0:
     resolution: {integrity: sha512-ZUKRh6/kUFoAiTAtTYPZJ3hw9wNxx+BIBOijnlG9PnrJsCcSjs1wyyD6vJpaYtgnzDrKYRSqf3OO6Rfa93xsRg==}
@@ -5689,7 +5690,7 @@ snapshots:
       - preact
       - react
 
-  '@thebuilder/umbraco-docs@1.10.0(@types/node@26.6.6)(blume@2.2.7(@shikijs/themes@4.6.0)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(@vercel/functions@3.11.0)(csstype@3.2.3)(prettier@3.9.10)(vite@8.3.6(@types/node@26.6.6)(jiti@2.7.0)(yaml@2.9.1))(yaml@2.9.1))(vgpu@0.6.0)':
+  '@thebuilder/umbraco-docs@1.12.0(@types/node@26.6.6)(blume@2.2.7(@shikijs/themes@4.6.0)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(@vercel/functions@3.11.0)(csstype@3.2.3)(prettier@3.9.10)(vite@8.3.6(@types/node@26.6.6)(jiti@2.7.0)(yaml@2.9.1))(yaml@2.9.1))(vgpu@0.6.0)':
     dependencies:
       gray-matter: 4.0.3
       sharp: 0.35.5(@types/node@26.6.6)
