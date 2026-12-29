@@ -119,6 +119,7 @@ public sealed class CacheKeyResultFilterTests
                 null!,
                 Fake.Of<IPublishedContentCache>(),
                 Fake.Of<IPublishedMediaCache>(),
+                Fake.Of<IPublishedElements>(),
                 variation,
                 Fake.Of<IApiContentPathResolver>(),
                 Fake.Of<IApiMediaQueryService>(),

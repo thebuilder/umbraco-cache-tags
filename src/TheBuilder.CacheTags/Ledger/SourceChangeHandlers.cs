@@ -105,7 +105,7 @@ internal sealed class SourceChangeHandlers(
         => Guard(at => Record(
             at,
             ChangeKind.Moved,
-            notification.MoveInfoCollection.Where(move => move.Entity.Published).Select(move => Item(move.Entity, OldParent(move.OriginalPath, UmbracoObjectTypes.Document), originalPath: move.OriginalPath)).ToList()));
+            notification.MoveInfoCollection.Where(move => move.Entity.IsPublished()).Select(move => Item(move.Entity, OldParent(move.OriginalPath, UmbracoObjectTypes.Document), originalPath: move.OriginalPath)).ToList()));
 
     public void Handle(ContentMovedToRecycleBinNotification notification)
         => Guard(at => Record(
@@ -118,10 +118,10 @@ internal sealed class SourceChangeHandlers(
         => Guard(at => Record(at, ChangeKind.Deleted, notification.DeletedEntities.Where(content => content.Trashed is false).Select(content => Item(content)).ToList()));
 
     public void Handle(ContentSortingNotification notification)
-        => Guard(_ => pending.MarkSorting(notification.SortedEntities.Where(content => content.Published).Select(content => content.Key)));
+        => Guard(_ => pending.MarkSorting(notification.SortedEntities.Where(content => content.IsPublished()).Select(content => content.Key)));
 
     public void Handle(ContentSortedNotification notification)
-        => Guard(at => Record(at, ChangeKind.Sorted, notification.SortedEntities.Where(content => content.Published).Select(content => Item(content)).ToList()));
+        => Guard(at => Record(at, ChangeKind.Sorted, notification.SortedEntities.Where(content => content.IsPublished()).Select(content => Item(content)).ToList()));
 
     public void Handle(MediaSavedNotification notification)
         => Guard(at => Record(at, ChangeKind.MediaSaved, notification.SavedEntities.Select(media => Item(media)).ToList()));
@@ -286,7 +286,7 @@ internal sealed class SourceChangeHandlers(
     private bool Variant(IContent content) => content.ContentType.VariesByCulture();
 
     private IEnumerable<string> Cultures(IContent content)
-        => Variant(content) ? content.PublishedCultures : [defaultCulture.DefaultCulture];
+        => Variant(content) ? content.GetPublishedCultures() : [defaultCulture.DefaultCulture];
 
     private static IReadOnlyDictionary<Guid, IReadOnlyCollection<string>>? CultureMap(PropertyInfo? property, object notification)
         => property?.GetValue(notification) as IReadOnlyDictionary<Guid, IReadOnlyCollection<string>>;

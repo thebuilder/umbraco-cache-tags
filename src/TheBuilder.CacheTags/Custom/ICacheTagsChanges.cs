@@ -14,7 +14,7 @@ public interface ICacheTagsChanges
 {
     /// <summary>
     ///     Records a change that purges <paramref name="keys" />: custom keys (<c>x-</c> and lowercase
-    ///     letters, digits and hyphens), <c>content-</c> or <c>media-</c> keys of items, <c>set-</c> keys
+    ///     letters, digits and hyphens), <c>content-</c>, <c>media-</c> or <c>element-</c> keys of items, <c>set-</c> keys
     ///     of stored sets as responses carry them, or <c>umbraco</c> for everything.
     /// </summary>
     /// <param name="keys">The keys to purge.</param>
@@ -52,7 +52,7 @@ internal sealed class CacheTagsChanges(ChangeRecorder recorder, AckProcessor ack
         if (named.FirstOrDefault(key => CacheKeys.IsPurgeable(key) is false) is { } invalid)
         {
             throw new ArgumentException(
-                $"\"{invalid}\" is not a key that can be purged: use x- and lowercase letters, digits and hyphens (at most {CacheKeys.MaxCustomKeyLength} characters), an item's content- or media- key, a set- key from a response, or umbraco.",
+                $"\"{invalid}\" is not a key that can be purged: use x- and lowercase letters, digits and hyphens (at most {CacheKeys.MaxCustomKeyLength} characters), an item's content-, media- or element- key, a set- key from a response, or umbraco.",
                 nameof(keys));
         }
 

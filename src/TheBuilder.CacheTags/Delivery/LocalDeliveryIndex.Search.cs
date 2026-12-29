@@ -51,7 +51,7 @@ internal sealed class LocalDeliveryIndex(
             var states = new Dictionary<Guid, string?>();
             foreach (ChangedItem item in change.Items)
             {
-                states[item.Key] = IndexStamp.Expected(contentService.GetById(item.Key), contentService.GetById);
+                states[item.Key] = IndexStamp.Expected(contentService.GetByKey(item.Key), contentService.GetById);
             }
 
             // Every culture rather than each item's own: a document can be left in a culture an item no longer has.

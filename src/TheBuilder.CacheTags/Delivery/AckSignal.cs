@@ -9,8 +9,8 @@ namespace TheBuilder.CacheTags.Delivery;
 ///     requirement keeps an unrelated refresh of the same item (a draft save, say) from counting.
 /// </summary>
 /// <param name="Kind">Which caches: content, media, types or everything.</param>
-/// <param name="Keys">The items, for content and media.</param>
-/// <param name="Requires">For content: publish, unpublish, branch, remove or any.</param>
+/// <param name="Keys">The items, for content, media and library elements.</param>
+/// <param name="Requires">For content and library elements: publish, unpublish, branch, remove or any.</param>
 /// <param name="Ancestors">
 ///     The items' ancestors. Umbraco refreshes a branch (a publish with descendants, a delete) as one
 ///     refresh of its root, which refreshes every item under it.
@@ -24,6 +24,7 @@ internal sealed record AckSignal(string Kind, IReadOnlyList<Guid> Keys, string R
 {
     public const string Content = "content";
     public const string Media = "media";
+    public const string Element = "element";
     public const string Types = "types";
     public const string Everything = "everything";
 
@@ -64,6 +65,11 @@ internal sealed record AckSignal(string Kind, IReadOnlyList<Guid> Keys, string R
             ChangeKind.Deleted => new(Content, keys, Remove, ancestors),
             ChangeKind.Sorted => new(Content, keys, Any),
             ChangeKind.MediaSaved or ChangeKind.MediaMoved or ChangeKind.MediaTrashed or ChangeKind.MediaDeleted => new(Media, keys, Any, ancestors),
+            ChangeKind.ElementPublished => new(Element, keys, Publish),
+            ChangeKind.ElementUnpublished => new(Element, keys, Unpublish),
+            // An element trashed with its folder is refreshed on its own, not as a branch.
+            ChangeKind.ElementTrashed => new(Element, keys, Any),
+            ChangeKind.ElementDeleted => new(Element, keys, Remove),
             ChangeKind.TypesChanged => new(Types, [], Any, Sources: change.Sources),
             ChangeKind.Everything => new(Everything, [], Any, Sources: change.Sources),
             ChangeKind.Custom => new(change.WaitFor is null ? None : CustomPrefix + change.WaitFor, [], Any),

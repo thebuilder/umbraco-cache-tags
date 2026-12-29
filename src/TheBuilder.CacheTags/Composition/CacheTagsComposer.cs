@@ -34,6 +34,7 @@ public sealed class CacheTagsComposer : IComposer
 
         // Collecting.
         builder.Services.AddSingleton<ReferenceReader>();
+        builder.Services.AddScoped<IPublishedElements, PublishedElements>();
         builder.Services.AddSingleton<KnownNames>();
         builder.Services.AddSingleton<SiteRoots>();
         builder.Services.AddScoped<ResponseCollector>();
@@ -116,6 +117,7 @@ public sealed class CacheTagsComposer : IComposer
             .AddNotificationAsyncHandler<DomainCacheRefresherNotification, RefresherHandlers>()
             .AddNotificationAsyncHandler<LanguageCacheRefresherNotification, RefresherHandlers>()
             .AddNotificationAsyncHandler<PublicAccessCacheRefresherNotification, RefresherHandlers>();
+        LibraryElements.Register(builder.Services);
 
         // The backoffice's Changes view.
         builder.Services.AddSingleton<ICacheTagsChangeLog, CacheTagsChangeLog>();

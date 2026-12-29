@@ -17,11 +17,13 @@ case-sensitively, so a key that differed only in case would behave differently p
 |---|---|---|
 | `content-<guid>` | One document | expire now |
 | `media-<guid>` | One media item | expire now |
+| `element-<guid>` | One library element (Umbraco 18 and later) | expire now |
 | `type-<alias>` | Every listing filtered by a content or media type (alias lowercased) | stale, refresh in background |
 | `type-<alias>-<root>` | The same, for listings confined to one site root (Site roots, below) | stale, refresh in background |
 | `children-<guid>` | Every listing of a parent's children (`fetch=children:`) | stale, refresh in background |
 | `search-<index>` | Every other query against an index (`search-deliveryapicontentindex`) | stale, refresh in background |
 | `search-<index>-<root>` | The same, for queries confined to one site root | stale, refresh in background |
+| `search-elements` | Every library element, for a response past 64 items whose set could not be stored | stale, refresh in background |
 | `set-<hash>` | A stored set of items, carried by a response showing more items than its header lists | expire now |
 | `umbraco` | Everything | stale, refresh in background |
 
@@ -53,6 +55,9 @@ X-Umbraco-Cache-Keys: umbraco, children-e000..., content-e000..., content-e001..
   renders with its properties, because the request expands it (at any depth), counts as shown, so
   what it references is in too. A picked or linked item the result shows alone does not: a link to a
   page that picks 90 articles does not carry the 90 articles.
+- the `element-` keys of the library elements it picks. Umbraco renders a picked element with its
+  properties whatever the request expands, so what it references is in too, other elements included,
+  at any depth. An element inside a block is part of its document and has no key.
 
 A purge reaches a cached response by the keys it carries, as with any tag-based cache. Nothing is
 stored per response, so nothing has to be written, kept or looked up for a purge to reach a copy,
@@ -168,7 +173,7 @@ X-Cache-Tags-Signature: sha256=<lowercase hex>
 }
 ```
 
-- `expire` holds `content-`, `media-`, `set-` and `x-` keys: items or custom output, purged
+- `expire` holds `content-`, `media-`, `element-`, `set-` and `x-` keys: items or custom output, purged
   at once. `stale` holds `type-`, `children-`, `search-` and `umbraco`:
   listings, types or everything, served stale while they refresh. The package decides, so a receiver needs no knowledge of key names.
 - `id` is the purge (one request, retried with the same id); `changeId` is the change it is for.
@@ -245,6 +250,12 @@ The server where a change happens plans it as keys, in `PurgePlanner`:
   the item's `type-` key, read with `IEntityService`, since a header past 64 items may list its
   items' types. When the types cannot be read, it plans `umbraco`. Its sets are looked up at release,
   like any item's.
+- A library element (Umbraco 18 and later) plans its `element-` key and `search-elements`. It has no
+  route, root or listing of its own, so nothing else, and it goes to every target. It is recorded from
+  Umbraco's tree change, which is raised for every operation and is the only notification raised for
+  each element of a trashed folder; a change with no cultures (a draft save, a move) is not recorded.
+  The .NET 10 build compiles against Umbraco 17, which has no elements, so `LibraryElements` finds
+  their types by name.
 - A sort plans no item keys, since the items did not change, but every listing that can show them
   in their new order: the parent's `children-` key, the sorted items' `type-` keys and the catch-all
   `search-` key. It waits for the index like any listing.
@@ -402,8 +413,8 @@ Only a 200 is tagged, read from the result before it runs: an `ObjectResult`, `J
 type the package does not know) gets `no-store` and no key.
 
 **Changes.** `ICacheTagsChanges.Record(keys, waitFor, reason)` records a change that purges
-the keys: custom keys (`x-` and lowercase letters, digits and hyphens), items' `content-` or `media-`
-keys, or `umbraco`. With `waitFor`, the purge waits until every server has reported that signal with
+the keys: custom keys (`x-` and lowercase letters, digits and hyphens), items' `content-`, `media-` or
+`element-` keys, or `umbraco`. With `waitFor`, the purge waits until every server has reported that signal with
 `ICacheTagsChanges.Applied(signal)`, which a site calls on every server where its data is refreshed,
 usually its cache refresher's notification handler. Without it, the purge goes at once, for data each
 server reads straight from the database.

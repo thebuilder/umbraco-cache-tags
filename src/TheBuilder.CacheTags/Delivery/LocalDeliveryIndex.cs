@@ -42,7 +42,7 @@ internal sealed class LocalDeliveryIndex(IExamineManager examine, IContentServic
 
         // Runs on the delivery worker while editors may be saving (see PackageDatabase.ReadUmbraco).
         // Only the database reads hold the lock; the index is searched after.
-        IReadOnlyList<IContent?> items = database.ReadUmbraco(() => change.Items.Select(item => contentService.GetById(item.Key)).ToList());
+        IReadOnlyList<IContent?> items = database.ReadUmbraco(() => change.Items.Select(item => contentService.GetByKey(item.Key)).ToList());
         return items.All(content => Has(index, content)) && (change.RenamedAliases ?? []).All(alias => Gone(index, alias));
     }
 

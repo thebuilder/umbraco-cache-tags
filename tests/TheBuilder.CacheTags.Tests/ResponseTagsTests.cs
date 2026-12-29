@@ -93,7 +93,7 @@ public sealed class RequestedItemsTests
         });
         IPublishedContentCache cache = Fake.Of<IPublishedContentCache>((method, arguments) =>
             method.Name == "GetById" && arguments.Length > 0 && arguments[^1] is Guid id && id == new Guid(Shown) ? shown : null);
-        var collector = new ResponseCollector(null!, cache, Fake.Of<IPublishedMediaCache>(), Fake.Of<IVariationContextAccessor>(), null!, null!, null!, Roots.Of(new Dictionary<int, Guid> { [1059] = new("10000000-0000-0000-0000-000000000001") }));
+        var collector = new ResponseCollector(null!, cache, Fake.Of<IPublishedMediaCache>(), Fake.Of<IPublishedElements>(), Fake.Of<IVariationContextAccessor>(), null!, null!, null!, Roots.Of(new Dictionary<int, Guid> { [1059] = new("10000000-0000-0000-0000-000000000001") }));
 
         Assert.Equal(["type-article-10000000-0000-0000-0000-000000000001"], collector.TypeKeys([$"content-{Shown}"]));
     }
@@ -106,9 +106,17 @@ public sealed class RequestedItemsTests
         IPublishedContent shown = Fake.Of<IPublishedContent>((method, _) => method.Name == "get_ContentType" ? article : null);
         IPublishedContentCache cache = Fake.Of<IPublishedContentCache>((method, arguments) =>
             method.Name == "GetById" && arguments.Length > 0 && arguments[^1] is Guid id && id == new Guid(Shown) ? shown : null);
-        var collector = new ResponseCollector(null!, cache, Fake.Of<IPublishedMediaCache>(), Fake.Of<IVariationContextAccessor>(), null!, null!, null!, Roots.None);
+        var collector = new ResponseCollector(null!, cache, Fake.Of<IPublishedMediaCache>(), Fake.Of<IPublishedElements>(), Fake.Of<IVariationContextAccessor>(), null!, null!, null!, Roots.None);
 
         Assert.Equal([$"content-{Missing}", "type-article"], collector.TypeKeys([$"content-{Shown}", $"content-{Missing}"]));
+    }
+
+    [Fact]
+    public void Library_elements_past_the_limit_are_listed_as_the_key_every_element_change_plans()
+    {
+        var collector = new ResponseCollector(null!, null!, null!, null!, null!, null!, null!, null!, Roots.None);
+
+        Assert.Equal(["search-elements"], collector.TypeKeys(["element-40000000-0000-0000-0000-000000000001", "element-40000000-0000-0000-0000-000000000002"]));
     }
 
     [Fact]

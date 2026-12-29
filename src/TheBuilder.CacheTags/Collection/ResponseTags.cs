@@ -11,7 +11,7 @@ namespace TheBuilder.CacheTags.Collection;
 /// <param name="First">
 ///     <c>umbraco</c>, the selectors and the custom keys, in that order.
 /// </param>
-/// <param name="Items">The <c>content-</c> and <c>media-</c> keys of what the response shows, in order.</param>
+/// <param name="Items">The <c>content-</c>, <c>media-</c> and <c>element-</c> keys of what the response shows, in order.</param>
 internal sealed record ResponseTags(IReadOnlyList<string> First, IReadOnlyList<string> Items)
 {
     /// <summary>The most item keys a response lists before it lists one set (or their types) instead.</summary>
