@@ -2,7 +2,6 @@ import { docsTheme, packageSoftware } from "@thebuilder/umbraco-docs";
 import { pageflock } from "@thebuilder/umbraco-docs/analytics";
 import { docsHeader } from "@thebuilder/umbraco-docs/header";
 import { defineConfig } from "blume";
-import { vercel } from "blume/analytics";
 import { custom, filesystem } from "blume/sources";
 import { githubReleaseChangelogSource } from "./sources/github-releases";
 import { cacheTagsPackage } from "./umbraco-package";
@@ -53,7 +52,7 @@ export default defineConfig({
     // Tells search engines and AI agents what the package is, what it needs and where to get it.
     software: packageSoftware(cacheTagsPackage),
   },
-  analytics: [vercel(), pageflock("cache-tags-thebuilder-dk")],
+  analytics: [pageflock("cache-tags-thebuilder-dk")],
   integrations: [docsHeader()],
   // The docs family's shared accent and fonts, so every package site looks alike.
   theme: { ...docsTheme },
