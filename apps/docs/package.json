@@ -12,7 +12,7 @@
     "check:og": "umbraco-docs-og --check"
   },
   "dependencies": {
-    "@thebuilder/umbraco-docs": "^1.14.0",
+    "@thebuilder/umbraco-docs": "^1.15.0",
     "blume": "^2.3.2",
     "vgpu": "^0.6.0"
   },
