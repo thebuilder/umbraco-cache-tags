@@ -34,6 +34,7 @@ public sealed class CacheTagsComposer : IComposer
 
         // Collecting.
         builder.Services.AddSingleton<ReferenceReader>();
+        builder.Services.AddScoped<IPublishedElements, PublishedElements>();
         builder.Services.AddSingleton<KnownNames>();
         builder.Services.AddSingleton<SiteRoots>();
         builder.Services.AddScoped<ResponseCollector>();
@@ -41,7 +42,6 @@ public sealed class CacheTagsComposer : IComposer
         builder.Services.AddScoped<ICacheTagsResponse>(services => services.GetRequiredService<CacheTagsResponse>());
         builder.Services.AddScoped<CacheKeyResultFilter>();
         builder.Services.Configure<MvcOptions>(options => options.Filters.AddService<CacheKeyResultFilter>());
-        builder.Services.AddSingleton<IDeliveryApiOutputCacheTagProvider, OutputCacheTags>();
         KeysHeaderDocs.Register(builder.Services);
 
         // The package's tables.
@@ -87,7 +87,7 @@ public sealed class CacheTagsComposer : IComposer
         // Delivery: heartbeats, acks from every server's cache refreshes, and the purge outbox.
         builder.Services.AddSingleton<ServerIdentity>();
         builder.Services.AddSingleton<DeliverySignal>();
-        builder.Services.TryAddSingleton<IAckTransport, DatabaseAckTransport>();
+        builder.Services.AddSingleton<DatabaseAckTransport>();
         builder.Services.AddSingleton<OutputCacheEviction>();
         builder.Services.AddSingleton<AckProcessor>();
         builder.Services.AddSingleton<LocalDeliveryIndex>();
@@ -97,6 +97,7 @@ public sealed class CacheTagsComposer : IComposer
         builder.Services.AddSingleton<PurgeSender>();
         builder.Services.AddHostedService<Heartbeat>();
         builder.Services.AddHostedService<DeliveryWorker>();
+        builder.Services.AddHostedService<PurgeWorker>();
         builder.Services.AddSingleton<IPurgeTarget, WebhookTarget>();
         builder.Services.AddSingleton<IPurgeTarget, CloudflareTarget>();
         builder.Services.AddHttpClient(WebhookTarget.HttpClientName, client => client.Timeout = TimeSpan.FromSeconds(10))
@@ -116,6 +117,7 @@ public sealed class CacheTagsComposer : IComposer
             .AddNotificationAsyncHandler<DomainCacheRefresherNotification, RefresherHandlers>()
             .AddNotificationAsyncHandler<LanguageCacheRefresherNotification, RefresherHandlers>()
             .AddNotificationAsyncHandler<PublicAccessCacheRefresherNotification, RefresherHandlers>();
+        LibraryElements.Register(builder.Services);
 
         // The backoffice's Changes view.
         builder.Services.AddSingleton<ICacheTagsChangeLog, CacheTagsChangeLog>();

@@ -3,7 +3,7 @@
 import PageLayout from "blume/components/layout/PageLayout.astro";
 import data from "blume:data";
 import { loadUmbracoPackages } from "@thebuilder/umbraco-docs";
-import { EcosystemSection, InstallCommand, LandingHero, LandingRoot } from "@thebuilder/umbraco-docs/astro";
+import { EcosystemSection, InstallCommand, LandingFooter, LandingHero, LandingRoot } from "@thebuilder/umbraco-docs/astro";
 import HeroParticles from "@thebuilder/umbraco-docs/components/HeroParticles";
 import CodeBlock from "blume/components/content/CodeBlock.astro";
 
@@ -16,9 +16,6 @@ const ecosystemPackages = await loadUmbracoPackages();
 
 const { config } = data;
 const installCommand = "dotnet add package TheBuilder.CacheTags";
-const repoUrl = cacheTagsPackage.links.github;
-const nugetUrl = cacheTagsPackage.links.nuget;
-const marketplaceUrl = cacheTagsPackage.links.marketplace;
 // What the sample site sends and receives for one article.
 const tagged = `GET /umbraco/delivery/api/v2/content/item/articles/harbour-mornings/
 
@@ -85,7 +82,6 @@ const features = [
       <HeroParticles slot="background" logo="/logo-mark.svg" />
       <Fragment slot="actions">
         <a class="button button--primary" href="/quickstart">Get started</a>
-        <a class="button button--secondary" href={repoUrl} rel="noopener">View on GitHub</a>
       </Fragment>
       <InstallCommand slot="install" command={installCommand} />
       <div class="shell code-preview hero-code reveal" style="--i: 6">
@@ -152,18 +148,5 @@ const features = [
     />
   </LandingRoot>
 
-  <footer class="home-footer" slot="footer">
-    <div class="shell home-footer__inner">
-      <div>
-        <strong>Cache Tags</strong>
-        <span>MIT licensed · built by <a href="https://github.com/thebuilder" rel="noopener">thebuilder</a></span>
-      </div>
-      <nav aria-label="Footer">
-        <a href="/overview">Docs</a>
-        <a href={repoUrl} rel="noopener">GitHub</a>
-        <a href={nugetUrl} rel="noopener">NuGet</a>
-        <a href={marketplaceUrl} rel="noopener">Marketplace</a>
-      </nav>
-    </div>
-  </footer>
+  <LandingFooter slot="footer" package={cacheTagsPackage} />
 </PageLayout>

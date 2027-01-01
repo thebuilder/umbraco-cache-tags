@@ -2,6 +2,7 @@ using System.Reflection;
 using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.OutputCaching;
 using Microsoft.AspNetCore.Mvc.Abstractions;
 using Microsoft.AspNetCore.Mvc.Controllers;
 using Microsoft.AspNetCore.Mvc.Filters;
@@ -70,11 +71,11 @@ public sealed partial class KeySetTests : IDisposable
     public async Task Umbracos_output_cache_keeps_every_item_of_a_page_that_carries_a_set()
     {
         // So this server evicts the page by the changed item's own key, without looking its sets up.
-        IReadOnlyList<string>? tags = null;
+        IEnumerable<string>? tags = null;
 
-        await RenderAsync(Linked, rendered: http => tags = (IReadOnlyList<string>)http.Items[CacheKeyResultFilter.OutputCacheTagsItem]!);
+        await RenderAsync(Linked, rendered: http => tags = http.Features.Get<IOutputCacheFeature>()!.Context.Tags);
 
-        Assert.Equal(["umbraco", .. Linked], tags);
+        Assert.Equal([.. Linked.Order(StringComparer.Ordinal), "umbraco"], tags!.Order(StringComparer.Ordinal));
     }
 
     [Fact]
@@ -214,6 +215,22 @@ public sealed partial class KeySetTests : IDisposable
     }
 
     [Fact]
+    public async Task Sets_a_failing_database_cannot_store_are_warned_about_every_minute_it_fails()
+    {
+        // The warning came once per process: only a write that reached the database started a new minute.
+        var logger = new Warnings();
+        var writer = new KeySetWriter(new KeySetStore(Database(() => throw new InvalidOperationException("The database is down."))), _database.Package, _time, logger);
+
+        await RenderAsync(Linked, writer: writer);
+        await RenderAsync(Linked, writer: writer);
+        Assert.Single(logger.Messages);
+
+        _time.Advance(TimeSpan.FromMinutes(1));
+        await RenderAsync(Linked, writer: writer);
+        Assert.Equal(2, logger.Messages.Count);
+    }
+
+    [Fact]
     public async Task Two_renders_of_the_same_items_in_any_order_store_one_set()
     {
         var first = await RenderAsync(Linked);
@@ -350,19 +367,6 @@ public sealed partial class KeySetTests : IDisposable
         Assert.Equal(128, header.Length);
         Assert.DoesNotContain(header, key => key.StartsWith("set-", StringComparison.Ordinal));
         Assert.Equal(0, _database.Sql.ExecuteScalar<int>("SELECT COUNT(*) FROM theBuilderCacheTagsKeySet"));
-    }
-
-    [Fact]
-    public async Task Umbracos_output_cache_is_handed_a_pages_keys_once_however_many_items_it_resolves()
-    {
-        HttpContext? http = null;
-        await RenderAsync(Linked, rendered: rendered => http = rendered);
-        var tags = new OutputCacheTags(new HttpContextAccessor { HttpContext = http });
-
-        // Umbraco asks once per item it resolved, and adds every answer to the same entry.
-        List<string> handed = Enumerable.Range(0, Linked.Count).SelectMany(_ => tags.GetTags(Fake.Of<IPublishedContent>())).ToList();
-
-        Assert.Equal(["umbraco", .. Linked], handed);
     }
 
     [Fact]
@@ -519,11 +523,12 @@ public sealed partial class KeySetTests : IDisposable
         var filter = new CacheKeyResultFilter(
             new TestOptions(options ?? new CacheTagsOptions()),
             Fake.Of<IRequestPreviewService>(),
-            new ResponseCollector(null!, cache, Fake.Of<IPublishedMediaCache>(), Fake.Of<IVariationContextAccessor>(), null!, null!, Names.Of(["article"]), Roots.None),
+            new ResponseCollector(null!, cache, Fake.Of<IPublishedMediaCache>(), Fake.Of<IPublishedElements>(), Fake.Of<IVariationContextAccessor>(), null!, null!, Names.Of(["article"]), Roots.None),
             named,
             writer ?? Writer());
 
         var http = new DefaultHttpContext();
+        http.Features.Set<IOutputCacheFeature>(new OutputCacheFeature(new OutputCacheContext { HttpContext = http }));
         http.Request.Path = listing ? "/umbraco/delivery/api/v2/content" : "/api/landing";
         http.Request.QueryString = new QueryString(listing ? "?filter=contentType:article" : "");
         var action = new ControllerActionDescriptor
@@ -552,6 +557,8 @@ public sealed partial class KeySetTests : IDisposable
     {
         public IActionResult Get() => Ok();
     }
+
+    private sealed record OutputCacheFeature(OutputCacheContext Context) : IOutputCacheFeature;
 
     // The warnings a writer logs.
     private sealed class Warnings : Microsoft.Extensions.Logging.ILogger<KeySetWriter>

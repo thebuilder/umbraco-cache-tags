@@ -21,12 +21,12 @@ namespace TheBuilder.CacheTags.ManagementApi;
 [ResponseCache(Location = ResponseCacheLocation.None, NoStore = true)]
 public sealed class CacheTagsKeySetsController(ICacheTagsKeySets keySets) : ControllerBase
 {
-    /// <summary>How many stored key sets hold the item with this <c>content-</c> or <c>media-</c> key, so a purge of it also reaches them.</summary>
+    /// <summary>How many stored key sets hold the item with this <c>content-</c>, <c>media-</c> or <c>element-</c> key, so a purge of it also reaches them.</summary>
     [HttpGet("keysets")]
     public IActionResult KeySets([FromQuery] string key)
         => CacheKeys.IsItem(key) && CacheKeys.IsNameable(key)
             ? Ok(new { key, sets = keySets.CountOf(key) })
-            : BadRequest(new { error = $"\"{key}\" is not an item's content- or media- key." });
+            : BadRequest(new { error = $"\"{key}\" is not an item's content-, media- or element- key." });
 }
 
 /// <summary>

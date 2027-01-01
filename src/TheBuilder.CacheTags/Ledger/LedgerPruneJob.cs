@@ -10,7 +10,7 @@ namespace TheBuilder.CacheTags.Ledger;
 ///     <see cref="Retention" />, and key sets no server has rendered for <see cref="KeySetRetention" />.
 /// </summary>
 internal sealed class LedgerPruneJob(
-    IAckTransport transport,
+    DatabaseAckTransport transport,
     LedgerStore ledger,
     KeySetStore keySets,
     ChangeRecorder recorder,

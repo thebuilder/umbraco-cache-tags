@@ -23,7 +23,7 @@ internal sealed class ServerIdentity(TimeProvider time)
 }
 
 /// <summary>Sends this server's heartbeat every 30 seconds, and leaves on a clean shutdown.</summary>
-internal sealed class Heartbeat(IAckTransport transport, Storage.PackageDatabase database, ServerIdentity identity, IOptionsMonitor<Configuration.CacheTagsOptions> options, TimeProvider time, ILogger<Heartbeat> logger) : BackgroundService
+internal sealed class Heartbeat(DatabaseAckTransport transport, Storage.PackageDatabase database, ServerIdentity identity, IOptionsMonitor<Configuration.CacheTagsOptions> options, TimeProvider time, ILogger<Heartbeat> logger) : BackgroundService
 {
     public static readonly TimeSpan Interval = TimeSpan.FromSeconds(30);
 

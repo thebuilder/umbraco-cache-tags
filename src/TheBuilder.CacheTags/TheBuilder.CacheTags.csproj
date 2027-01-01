@@ -41,6 +41,7 @@
     <PackageReference Include="System.Security.Cryptography.Pkcs" />
     <PackageReference Include="System.Security.Cryptography.Xml" />
     <PackageReference Include="Microsoft.Extensions.Identity.Core" />
+    <PackageReference Include="Examine" />
   </ItemGroup>
   <!-- Umbraco's OpenIddict brings Microsoft.Bcl.Cryptography 10.0.2 (GHSA-jhxf-6qff-p2jg), on Umbraco 19 too. -->
   <ItemGroup>

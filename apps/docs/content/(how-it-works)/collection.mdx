@@ -1,22 +1,22 @@
 ---
 title: How keys are collected
-description: Which documents and media a response's keys cover, and how expand, links, rich text and fields change that.
+description: Which documents, media and library elements a response's keys cover, and how expand, links, rich text and fields change that.
 seo:
   image: /og/collection.png
 ---
 
-A response carries the key of every document and media item it shows. An item it renders with its properties also brings the keys of what those properties reference. An item it only names, such as a link or a pick that isn't expanded, brings its own key and nothing more.
+A response carries the key of every document, media item and library element it shows. An item it renders with its properties also brings the keys of what those properties reference. An item it only names, such as a link or a pick that isn't expanded, brings its own key and nothing more.
 
 ## Two sources
 
 ```mermaid
-flowchart LR
+flowchart TD
     R[A Delivery API response] --> J[The JSON it returns]
     R --> P[The published values of<br/>the items it renders]
     J -->|every document, media<br/>item and link in it| K[Keys]
     P -->|what those values<br/>reference| K
     K --> C{64 items or fewer?}
-    C -->|yes| I[content- and<br/>media- keys]
+    C -->|yes| I[content-, media- and<br/>element- keys]
     C -->|no| S[one set- key]
 ```
 
@@ -69,6 +69,7 @@ Each row is checked against the sample site on every change to the package, so t
 | A link in rich text | Yes | No |
 | A media item | Yes | No |
 | A block | No, blocks aren't published on their own | Its picks and links count as above |
+| An element picked from the library (Umbraco 18 and later) | Yes | Yes, at any depth |
 
 ## Expand
 

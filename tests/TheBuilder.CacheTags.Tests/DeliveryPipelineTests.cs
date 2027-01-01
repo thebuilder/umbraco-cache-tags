@@ -59,6 +59,7 @@ public sealed class DeliveryPipelineTests : IAsyncLifetime
                         null!,
                         Fake.Of<IPublishedContentCache>(),
                         Fake.Of<IPublishedMediaCache>(),
+                        Fake.Of<IPublishedElements>(),
                         provider.GetRequiredService<IVariationContextAccessor>(),
                         Fake.Of<IApiContentPathResolver>(),
                         Fake.Of<IApiMediaQueryService>(),

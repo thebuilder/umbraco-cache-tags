@@ -73,7 +73,7 @@ public sealed class CacheKeyResultFilterTests
         var header = http.Response.Headers[Settings.HeaderName].ToString().Split(", ");
         Assert.Equal(128, header.Length);
         Assert.Equal("umbraco", header[0]);
-        Assert.Equal(["umbraco", .. named], (IReadOnlyList<string>)http.Items[CacheKeyResultFilter.OutputCacheTagsItem]!);
+        Assert.Equal(["umbraco", .. named], http.Features.Get<IOutputCacheFeature>()!.Context.Tags.Order(StringComparer.Ordinal));
     }
 
     [Fact]
@@ -84,7 +84,7 @@ public sealed class CacheKeyResultFilterTests
         HttpContext http = await RunAsync(new Request(typeof(DictionaryController), "/api/labels", Named: named, Options: new CacheTagsOptions { MaxHeaderKeys = 10 }));
 
         Assert.Equal(["umbraco", .. named.Take(9)], http.Response.Headers[Settings.HeaderName].ToString().Split(", "));
-        Assert.Equal(["umbraco", .. named], (IReadOnlyList<string>)http.Items[CacheKeyResultFilter.OutputCacheTagsItem]!);
+        Assert.Equal(["umbraco", .. named], http.Features.Get<IOutputCacheFeature>()!.Context.Tags.Order(StringComparer.Ordinal));
     }
 
     [Fact]
@@ -119,6 +119,7 @@ public sealed class CacheKeyResultFilterTests
                 null!,
                 Fake.Of<IPublishedContentCache>(),
                 Fake.Of<IPublishedMediaCache>(),
+                Fake.Of<IPublishedElements>(),
                 variation,
                 Fake.Of<IApiContentPathResolver>(),
                 Fake.Of<IApiMediaQueryService>(),
@@ -130,10 +131,7 @@ public sealed class CacheKeyResultFilterTests
         var http = new DefaultHttpContext();
         http.Request.Path = request.Path;
         http.Request.QueryString = new QueryString(request.Query);
-        if (request.OutputCache is not null)
-        {
-            http.Features.Set(request.OutputCache);
-        }
+        http.Features.Set(request.OutputCache ?? new OutputCacheFeature(new OutputCacheContext { HttpContext = http }));
         var action = new ControllerActionDescriptor
         {
             ControllerTypeInfo = request.Controller.GetTypeInfo(),

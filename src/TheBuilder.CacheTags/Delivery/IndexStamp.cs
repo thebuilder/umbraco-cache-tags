@@ -39,8 +39,8 @@ internal sealed class IndexStamp : IContentIndexHandler
     public static string For(IContent content)
         => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(string.Join(
             '|',
-            content.PublishedVersionId.ToString(CultureInfo.InvariantCulture),
-            string.Join(',', content.PublishedCultures.Order(StringComparer.OrdinalIgnoreCase)),
+            content.GetPublishedVersionId().ToString(CultureInfo.InvariantCulture),
+            string.Join(',', content.GetPublishedCultures().Order(StringComparer.OrdinalIgnoreCase)),
             content.Path,
             content.SortOrder.ToString(CultureInfo.InvariantCulture)))))[..32];
 
@@ -53,24 +53,24 @@ internal sealed class IndexStamp : IContentIndexHandler
     /// </summary>
     public static string? Expected(IContent? content, Func<int, IContent?> ancestor)
     {
-        if (content is null || content.Trashed || content.Published is false)
+        if (content is null || content.Trashed || content.IsPublished() is false)
         {
             return null;
         }
 
         var variant = content.ContentType.VariesByCulture();
-        var cultures = new HashSet<string>(content.PublishedCultures, StringComparer.OrdinalIgnoreCase);
+        var cultures = new HashSet<string>(content.GetPublishedCultures(), StringComparer.OrdinalIgnoreCase);
         foreach (var id in AncestorIds(content.Path))
         {
             IContent? parent = ancestor(id);
-            if (parent is null || parent.Published is false)
+            if (parent is null || parent.IsPublished() is false)
             {
                 return null;
             }
 
             if (variant && parent.ContentType.VariesByCulture())
             {
-                cultures.IntersectWith(parent.PublishedCultures);
+                cultures.IntersectWith(parent.GetPublishedCultures());
             }
 
             if (variant && cultures.Count == 0)
@@ -94,10 +94,10 @@ internal sealed class IndexStamp : IContentIndexHandler
     public static string For(IContent content)
         => string.Join(
             '|',
-            content.Published ? "published" : "draft",
+            content.IsPublished() ? "published" : "draft",
             content.VersionId.ToString(CultureInfo.InvariantCulture),
-            content.PublishedVersionId.ToString(CultureInfo.InvariantCulture),
-            string.Join(',', content.PublishedCultures.Order(StringComparer.OrdinalIgnoreCase)),
+            content.GetPublishedVersionId().ToString(CultureInfo.InvariantCulture),
+            string.Join(',', content.GetPublishedCultures().Order(StringComparer.OrdinalIgnoreCase)),
             content.Path,
             content.SortOrder.ToString(CultureInfo.InvariantCulture));
 #endif

@@ -20,7 +20,7 @@ internal sealed class AckProcessor(
     LedgerStore ledger,
     KeySetStore keySets,
     OutputCacheEviction eviction,
-    IAckTransport transport,
+    DatabaseAckTransport transport,
     ServerIdentity identity,
     DeliverySignal signal,
     IOptionsMonitor<CacheTagsOptions> options,
@@ -300,11 +300,6 @@ internal sealed class AckProcessor(
             }
 
             _evictedLate[change.Id] = newest;
-        }
-
-        if (resent > 0)
-        {
-            signal.Wake();
         }
 
         logger.LogInformation(

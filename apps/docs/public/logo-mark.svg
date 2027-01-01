@@ -6,14 +6,14 @@
     <path id="tag-front" d="M72 112H172Q196 112 196 136V192Q196 216 172 216H72Q61 216 53 208L26 178Q18 164 26 150L53 120Q61 112 72 112Z"/>
   </defs>
   <g opacity=".42" filter="url(#glow)">
-    <use href="#tag-back" fill="#ed63ad"/>
-    <use href="#tag-front" fill="#60a5fa"/>
+    <use href="#tag-back" fill="#d452a8"/>
+    <use href="#tag-front" fill="#5468e8"/>
   </g>
   <g opacity=".92">
-    <use href="#tag-back" fill="#ed63ad"/>
-    <use href="#tag-front" fill="#60a5fa"/>
+    <use href="#tag-back" fill="#d452a8"/>
+    <use href="#tag-front" fill="#5468e8"/>
   </g>
-  <g fill="none" stroke="#9b83ec" stroke-width="14" stroke-linecap="round" stroke-linejoin="round">
+  <g fill="none" stroke="#9657d2" stroke-width="14" stroke-linecap="round" stroke-linejoin="round">
     <path d="M30 120Q30 50 70 38"/><path d="M56 28L72 38L62 54"/>
     <path d="M226 146Q226 214 186 226"/><path d="M200 236L184 226L194 210"/>
   </g>

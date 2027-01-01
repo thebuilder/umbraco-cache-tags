@@ -33,11 +33,9 @@ internal sealed class KeySetWriter(KeySetStore store, PackageDatabase database, 
     private readonly Lock _window = new();
     private DateTime _windowStartUtc = DateTime.MinValue;
     private int _newSetsInWindow;
-    private bool _loggedCap;
-    private bool _loggedFailure;
-    private int _late;
-    private DateTime _lateWarnedUtc = DateTime.MinValue;
-    private DateTime _lateSinceUtc = DateTime.MinValue;
+    private readonly OncePerMinute _capped = new();
+    private readonly OncePerMinute _failed = new();
+    private readonly OncePerMinute _late = new();
 
     /// <summary>
     ///     The <c>set-</c> key of these items once their set is stored, or <c>null</c> when it could not
@@ -77,7 +75,7 @@ internal sealed class KeySetWriter(KeySetStore store, PackageDatabase database, 
         catch (TimeoutException)
         {
             // The write may still finish: a later response showing the same items finds it stored.
-            if (LateThisMinute(now) is { } late)
+            if (_late.Count(now) is { } late)
             {
                 logger.LogWarning(
                     "Cache tags: {Count} responses since {SinceUtc:u} carried their items' types because their key set was not stored within {Budget}. A purge of any item of that type then reaches them.",
@@ -94,7 +92,7 @@ internal sealed class KeySetWriter(KeySetStore store, PackageDatabase database, 
         }
         catch (Exception exception)
         {
-            if (FirstFailureThisMinute())
+            if (_failed.Count(now) is not null)
             {
                 logger.LogWarning(exception, "Cache tags: a key set could not be stored; until it can, responses showing too many items to list carry their items' types.");
             }
@@ -121,38 +119,6 @@ internal sealed class KeySetWriter(KeySetStore store, PackageDatabase database, 
         _stored[key] = storedUtc;
     }
 
-    // Counts a write that missed the budget. Once a minute, returns how many did since the last
-    // warning, so a database too slow for sets shows in the log without a line per response.
-    private (int Count, DateTime SinceUtc)? LateThisMinute(DateTime now)
-    {
-        lock (_window)
-        {
-            _late++;
-            if (now - _lateWarnedUtc < TimeSpan.FromMinutes(1))
-            {
-                return null;
-            }
-
-            (int, DateTime) late = (_late, _lateSinceUtc == DateTime.MinValue ? now : _lateSinceUtc);
-            _late = 0;
-            _lateWarnedUtc = now;
-            _lateSinceUtc = now;
-            return late;
-        }
-    }
-
-    // Whether a failed write is the first since the minute TakeNewSet started, so a database that is
-    // down logs once a minute.
-    private bool FirstFailureThisMinute()
-    {
-        lock (_window)
-        {
-            var first = _loggedFailure is false;
-            _loggedFailure = true;
-            return first;
-        }
-    }
-
     // Counts a new set against this minute's cap. Returns whether it may be stored.
     private bool TakeNewSet(DateTime now)
     {
@@ -162,15 +128,12 @@ internal sealed class KeySetWriter(KeySetStore store, PackageDatabase database, 
             {
                 _windowStartUtc = now;
                 _newSetsInWindow = 0;
-                _loggedCap = false;
-                _loggedFailure = false;
             }
 
             if (_newSetsInWindow >= MaxNewSetsPerMinute)
             {
-                if (_loggedCap is false)
+                if (_capped.Count(now) is not null)
                 {
-                    _loggedCap = true;
                     logger.LogWarning(
                         "Cache tags stored {Max} key sets on this server in the last minute; until the minute is up, responses showing too many items to list carry their items' types.",
                         MaxNewSetsPerMinute);
@@ -181,6 +144,32 @@ internal sealed class KeySetWriter(KeySetStore store, PackageDatabase database, 
 
             _newSetsInWindow++;
             return true;
+        }
+    }
+
+    // Counts something that can happen on every response, so the log gets one line a minute of it.
+    private sealed class OncePerMinute
+    {
+        private readonly Lock _lock = new();
+        private int _count;
+        private DateTime? _loggedUtc;
+
+        /// <summary>Counts one more. At most once a minute, returns how many there were since the last time it did, which is when to log.</summary>
+        public (int Count, DateTime SinceUtc)? Count(DateTime now)
+        {
+            lock (_lock)
+            {
+                _count++;
+                if (now - _loggedUtc < TimeSpan.FromMinutes(1))
+                {
+                    return null;
+                }
+
+                (int, DateTime) counted = (_count, _loggedUtc ?? now);
+                _count = 0;
+                _loggedUtc = now;
+                return counted;
+            }
         }
     }
 }

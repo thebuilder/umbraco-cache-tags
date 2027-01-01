@@ -205,15 +205,17 @@ jobs:
             output-cache: "true"
             umbraco: ""
             framework: net10.0
-          # Umbraco 19, where listings come from Umbraco Search. It does not fail the change yet: on
-          # 19.0.0-rc2, two publishes of one item in quick succession (case 11 and its undo) can leave
-          # Umbraco Search's published index on the first, so that change waits out the index timeout.
+          # Umbraco 18 runs the .NET 10 build, which is compiled against 17. A member Umbraco moved in
+          # between is only missing here: the unit tests compile the package against the version they test.
+          - name: Umbraco 18
+            output-cache: "true"
+            umbraco: 18.4.0
+            framework: net10.0
+          # Umbraco 19, where listings come from Umbraco Search.
           - name: Umbraco 19
             output-cache: "false"
             umbraco: 19.0.0
             framework: net11.0
-            experimental: true
-    continue-on-error: ${{ matrix.experimental == true }}
     # A healthy run takes 6 to 7 minutes. The slow steps have limits of their own (the waits below,
     # and timeout-minutes on the steps after them), so a stalled step fails, rather than the whole job
     # being cancelled, and the thread dump and logs still run inside these 20 minutes.

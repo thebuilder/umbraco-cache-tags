@@ -33,6 +33,11 @@ internal sealed class PurgePlanner(IDescendants descendants)
             // A named item's type too: a response past MaxItemKeys lists its items' types, not the items,
             // a document's within its site root.
             var planned = new SortedSet<string>(named, StringComparer.Ordinal);
+            if (named.Any(key => key.StartsWith(CacheKeys.ElementPrefix, StringComparison.Ordinal)))
+            {
+                planned.Add(CacheKeys.Elements);
+            }
+
             var documentRoots = new HashSet<Guid>();
             var documents = Ids(named, CacheKeys.ContentPrefix);
             var rooted = new HashSet<Guid>();
@@ -62,6 +67,13 @@ internal sealed class PurgePlanner(IDescendants descendants)
             var onlyRootedDocuments = named.All(key => key.StartsWith(CacheKeys.ContentPrefix, StringComparison.Ordinal))
                 && documents.All(rooted.Contains);
             return new PurgePlan(planned, Everything: false, onlyRootedDocuments && documentRoots.Count > 0 ? documentRoots : null);
+        }
+
+        if (change.Kind is ChangeKind.ElementPublished or ChangeKind.ElementUnpublished or ChangeKind.ElementTrashed or ChangeKind.ElementDeleted)
+        {
+            // A library element has no route, no site root and no listing of its own: it only shows
+            // where it is picked.
+            return new PurgePlan([CacheKeys.Elements, .. change.Items.Select(item => CacheKeys.Element(item.Key)).Order(StringComparer.Ordinal)], Everything: false);
         }
 
         var keys = new SortedSet<string>(StringComparer.Ordinal);

@@ -61,7 +61,7 @@ export class CacheTagsPurgeViewElement extends UmbElementMixin(LitElement) {
         <uui-box headline="Purge keys">
           <p>
             One key per line: your own <span class="mono">x-</span> keys, or <span class="mono">content-</span>,
-            <span class="mono">media-</span> and <span class="mono">set-</span> keys. Sent to every target right away.
+            <span class="mono">media-</span>, <span class="mono">element-</span> and <span class="mono">set-</span> keys. Sent to every target right away.
           </p>
           <uui-textarea
             label="Keys to purge"

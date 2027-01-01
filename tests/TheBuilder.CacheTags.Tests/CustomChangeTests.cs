@@ -16,7 +16,9 @@ public sealed class CustomChangeTests
     [InlineData("x-dictionary-da-dk", true)]
     [InlineData("content-e0000000-0000-0000-0000-000000000003", true)]
     [InlineData("media-e1000000-0000-0000-0000-000000000001", true)]
+    [InlineData("element-40000000-0000-0000-0000-000000000001", true)]
     [InlineData("umbraco", true)]
+    [InlineData("search-elements", false)]
     [InlineData("x-", false)]
     [InlineData("x-Dictionary", false)]
     [InlineData("x-dictionary_da", false)]
@@ -72,6 +74,15 @@ public sealed class CustomChangeTests
         Assert.Equal(
             ["content-10000000-0000-0000-0000-000000000013", "media-20000000-0000-0000-0000-000000000001", "type-guidepage", "type-guidepage-10000000-0000-0000-0000-000000000001", "type-image"],
             plan.Keys);
+    }
+
+    [Fact]
+    public void A_purge_of_a_library_element_by_hand_also_reaches_a_page_showing_too_many_to_list()
+    {
+        PurgePlan plan = new PurgePlanner(new PurgePlannerTests.Tree()).Plan(Custom(["element-40000000-0000-0000-0000-000000000001"]), 500);
+
+        Assert.Equal(["element-40000000-0000-0000-0000-000000000001", "search-elements"], plan.Keys);
+        Assert.Null(plan.Roots);
     }
 
     [Fact]

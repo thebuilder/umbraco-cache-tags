@@ -1,7 +1,7 @@
-import { docsTheme } from "@thebuilder/umbraco-docs";
+import { docsTheme, packageSoftware } from "@thebuilder/umbraco-docs";
 import { pageflock } from "@thebuilder/umbraco-docs/analytics";
+import { docsHeader } from "@thebuilder/umbraco-docs/header";
 import { defineConfig } from "blume";
-import { vercel } from "blume/analytics";
 import { custom, filesystem } from "blume/sources";
 import { githubReleaseChangelogSource } from "./sources/github-releases";
 import { cacheTagsPackage } from "./umbraco-package";
@@ -47,8 +47,13 @@ export default defineConfig({
     // Package-owned cards are generated into public/og before Blume builds.
     // Disable Blume's generated /og routes so it cannot overwrite them.
     og: { enabled: false },
+    // Paints the empty page dark in dark mode while the styles load, instead of white.
+    metatags: { "color-scheme": "light dark" },
+    // Tells search engines and AI agents what the package is, what it needs and where to get it.
+    software: packageSoftware(cacheTagsPackage),
   },
-  analytics: [vercel(), pageflock("cache-tags-thebuilder-dk")],
+  analytics: [pageflock("cache-tags-thebuilder-dk")],
+  integrations: [docsHeader()],
   // The docs family's shared accent and fonts, so every package site looks alike.
   theme: { ...docsTheme },
   agents: {

@@ -11,11 +11,13 @@ Every key is lowercase ASCII, because Cloudflare matches tags case-insensitively
 | --- | --- | --- |
 | `content-<guid>` | One document | expire |
 | `media-<guid>` | One media item | expire |
+| `element-<guid>` | One element from the library, on Umbraco 18 and later | expire |
 | `type-<alias>` | Every listing filtered by a content or media type | stale |
 | `type-<alias>-<root>` | The same, for listings inside one site root. See [Several sites](#several-sites) | stale |
 | `children-<guid>` | Every listing of a parent's children (`fetch=children:`) | stale |
 | `search-<index>` | Every other query against an index, such as a search | stale |
 | `search-<index>-<root>` | The same, for queries inside one site root | stale |
+| `search-elements` | Library elements, in a response that shows too many items to list. See [Limits](#limits) | stale |
 | `x-<name>` | Whatever a site's own API names. See [Your own APIs](/your-apis) | expire |
 | `set-<hash>` | A stored set of items, for a response that shows too many to list. See [Limits](#limits) | expire |
 | `umbraco` | Everything | stale |
@@ -30,7 +32,7 @@ A response carries the keys of what it shows:
 X-Umbraco-Cache-Keys: umbraco, content-e000...0003, content-e000...0004
 ```
 
-That is `umbraco`, the listing keys that select the response, any `x-` keys, and the `content-` and `media-` keys of the items it shows, the items it links to and the media it uses. [How keys are collected](/collection) shows which items count, and how `expand`, links and rich text change that. A listing carries its listing key too:
+That is `umbraco`, the listing keys that select the response, any `x-` keys, and the `content-`, `media-` and `element-` keys of the items it shows, the items it links to, and the media and library elements it uses. [How keys are collected](/collection) shows which items count, and how `expand`, links and rich text change that. A listing carries its listing key too:
 
 ```http
 X-Umbraco-Cache-Keys: umbraco, children-e000...0001, content-e000...0003, content-e000...0004
@@ -80,7 +82,11 @@ This keeps one site's edits from emptying another site's listings. To also keep 
 
 ## What a change purges
 
-A publish purges the item's own key, its parent's `children-` key, its type's `type-` keys and the `search-` keys, globally and for its root. A move also purges the old parent's `children-` key. A change to an item's URL, such as a move, an unpublish or a new URL segment, also purges its descendants, since their URLs change with it. These reach further:
+A publish purges the item's own key, its parent's `children-` key, its type's `type-` keys and the `search-` keys, globally and for its root. A move also purges the old parent's `children-` key. A change to an item's URL, such as a move, an unpublish or a new URL segment, also purges its descendants, since their URLs change with it.
+
+Publishing, unpublishing or deleting a library element purges its `element-` key, which reaches every page that picks it. An element has no URL and no site root, so the purge goes to every target.
+
+These reach further:
 
 | Change | Purges |
 | --- | --- |
@@ -123,7 +129,7 @@ X-Umbraco-Cache-Keys: umbraco, set-3f9a0c1d2e4b5a6978c0d1e2f3a4b5c6
 A listing lists its items' types, not a set: its listing key already reaches it when an item joins or leaves, and every page and filter of a listing would need a set of its own. Responses that show the same items share one set, so rendering a page again stores nothing new.
 
 <Expandable title="When a set isn't stored">
-A response carries a `set-` key only once its set is stored. When the database is slow or failing, or a server has stored 100 new sets in the last minute, the response carries its items' `type-` keys instead. Every change to an item purges its `type-` key, so such a response is still reached, only more often. The log warns once a minute with how many responses missed the time limit.
+A response carries a `set-` key only once its set is stored. When the database is slow or failing, or a server has stored 100 new sets in the last minute, the response carries its items' `type-` keys instead. Every change to an item purges its `type-` key, so such a response is still reached, only more often. Its library elements share one key, `search-elements`, which every change to an element purges. The log warns once a minute with how many responses missed the time limit.
 
 A set no server has rendered for 90 days is removed and purged, so a response cached longer than that renders again rather than going stale. Turn sets off with `CacheTags:KeySets` to keep everything out of the database.
 </Expandable>
