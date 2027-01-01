@@ -16,10 +16,10 @@ internal static class LedgerSql
     public static bool Exists(IDatabase database, Guid id)
         => database.ExecuteScalar<int>($"SELECT COUNT(*) FROM {Constants.Tables.Events} WHERE Id = @0", id) > 0;
 
-    /// <summary>The changes at a stage, oldest first.</summary>
-    public static List<EventRow> InStage(IDatabase database, ChangeStage stage, int take)
-        => database.SkipTake<EventRow>(0, take, new Sql(
-            $"SELECT * FROM {Constants.Tables.Events} WHERE Status = @0 ORDER BY CreatedUtc",
+    /// <summary>The changes at a stage, oldest first, skipping the <paramref name="skip" /> oldest.</summary>
+    public static List<EventRow> InStage(IDatabase database, ChangeStage stage, int take, int skip = 0)
+        => database.SkipTake<EventRow>(skip, take, new Sql(
+            $"SELECT * FROM {Constants.Tables.Events} WHERE Status = @0 ORDER BY CreatedUtc, Id",
             stage.ToString()));
 
     /// <summary>

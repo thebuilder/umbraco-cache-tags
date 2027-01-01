@@ -39,35 +39,57 @@ internal sealed class Releaser(
     // servers' clocks can be apart by this much (see AckProcessor.EarlySlack).
     private static readonly TimeSpan ClockSlack = AckProcessor.EarlySlack;
 
+    /// <summary>How long a change waits for every server: the wait a custom change set for its signal, or <see cref="AckTimeout" />.</summary>
+    public static TimeSpan TimeoutOf(LedgerEntry change) => change.Signal?.MaxWait ?? AckTimeout;
+
+    /// <summary>
+    ///     How many pending changes one pass looks at, a page at a time. A change can wait for its
+    ///     signal for up to 15 minutes, so the oldest pending changes may all still be waiting: every
+    ///     page is read, so they never hide a newer change whose servers have answered.
+    /// </summary>
+    public const int PageSize = 100;
+
+    private const int MaxPages = 50;
+
     /// <summary>Releases the changes that are ready. Returns how many are still waiting.</summary>
     public async Task<int> ReleaseAsync(CancellationToken cancellationToken)
     {
-        IReadOnlyList<LedgerEntry> pending = ledger.InStage(ChangeStage.Pending, 100);
-        if (pending.Count == 0)
-        {
-            return 0;
-        }
-
         CacheTagsOptions settings = options.CurrentValue;
         DateTime now = time.GetUtcNow().UtcDateTime;
-        IReadOnlyCollection<ServerPresence> servers = identity.Among(await transport.GetServersAsync(cancellationToken), now);
-        IReadOnlyDictionary<Guid, IReadOnlyList<ServerAck>> acks = await transport.GetAcksAsync(pending.Select(change => change.Id).ToList(), cancellationToken);
+        IReadOnlyCollection<ServerPresence>? servers = null;
 
         var waiting = 0;
-        foreach (LedgerEntry change in pending)
+        for (var page = 0; page < MaxPages; page++)
         {
-            // The recording server is not counted until its own refresh acknowledges the change:
-            // Umbraco raises some changes (unpublish, delete, sort, media save) before the refresh.
-            StageBarrier barrier = change.Signal is { WaitsForServers: false }
-                ? StageBarrier.Opened
-                : StageBarrier.ForAcks(change.CreatedUtc, now, servers, acks.AcknowledgedBy(change.Id), AckTimeout, Heartbeat.ServerTimeout);
-            if (barrier.Open)
+            // A released change leaves the stage, so the next page starts after the ones still waiting.
+            IReadOnlyList<LedgerEntry> pending = ledger.InStage(ChangeStage.Pending, PageSize, waiting);
+            if (pending.Count == 0)
             {
-                await ReleaseAsync(change, barrier, settings, now, cancellationToken);
+                break;
             }
-            else
+
+            servers ??= identity.Among(await transport.GetServersAsync(cancellationToken), now);
+            IReadOnlyDictionary<Guid, IReadOnlyList<ServerAck>> acks = await transport.GetAcksAsync(pending.Select(change => change.Id).ToList(), cancellationToken);
+            foreach (LedgerEntry change in pending)
             {
-                waiting++;
+                // The recording server is not counted until its own refresh acknowledges the change:
+                // Umbraco raises some changes (unpublish, delete, sort, media save) before the refresh.
+                StageBarrier barrier = change.Signal is { WaitsForServers: false }
+                    ? StageBarrier.Opened
+                    : StageBarrier.ForAcks(change.CreatedUtc, now, servers, acks.AcknowledgedBy(change.Id), TimeoutOf(change), Heartbeat.ServerTimeout);
+                if (barrier.Open)
+                {
+                    await ReleaseAsync(change, barrier, settings, now, cancellationToken);
+                }
+                else
+                {
+                    waiting++;
+                }
+            }
+
+            if (pending.Count < PageSize)
+            {
+                break;
             }
         }
 
@@ -97,7 +119,7 @@ internal sealed class Releaser(
             logger.LogWarning(
                 "Cache tags change {ChangeId} was sent after {Timeout} without acknowledgement from {Servers}. Those servers may still serve the old content.",
                 change.Id,
-                AckTimeout,
+                TimeoutOf(change),
                 string.Join(", ", barrier.Waiting));
         }
 

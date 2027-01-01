@@ -175,11 +175,16 @@ public sealed partial class KeySetTests : IDisposable
     public async Task Responses_whose_sets_miss_the_budget_are_counted_in_a_warning_once_a_minute()
     {
         // A database too slow for sets: every page quietly lists types, so the log has to say so.
-        using var release = new ManualResetEventSlim();
+        // The writes outlive the test, so they end without reaching the database it closes.
+        var release = new ManualResetEventSlim();
         try
         {
             var logger = new Warnings();
-            var slow = new KeySetStore(Database(() => release.Wait(TimeSpan.FromSeconds(10))));
+            var slow = new KeySetStore(Database(() =>
+            {
+                release.Wait(TimeSpan.FromSeconds(10));
+                throw new InvalidOperationException("The test is over.");
+            }));
             var writer = new KeySetWriter(slow, _database.Package, _time, logger);
 
             async Task<string[]> RenderLateAsync(int page)

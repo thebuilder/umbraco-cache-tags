@@ -83,8 +83,8 @@ internal sealed class LedgerStore(PackageDatabase database)
         }) is not null);
 
     /// <summary>The changes at a stage, oldest first.</summary>
-    public IReadOnlyList<LedgerEntry> InStage(ChangeStage stage, int take)
-        => database.Read(db => LedgerSql.InStage(db, stage, take)).Select(Entry).ToList();
+    public IReadOnlyList<LedgerEntry> InStage(ChangeStage stage, int take, int skip = 0)
+        => database.Read(db => LedgerSql.InStage(db, stage, take, skip)).Select(Entry).ToList();
 
     /// <summary>The changes released since a time without <paramref name="server" />'s acknowledgement, after the ack timeout.</summary>
     public IReadOnlyList<LedgerEntry> ReleasedWithout(string server, DateTime sinceUtc, int take)
