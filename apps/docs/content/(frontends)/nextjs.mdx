@@ -2,7 +2,7 @@
 title: Next.js
 description: Cache Delivery API responses with Next.js Cache Components, tagged with Umbraco's keys, and purge them from a signed webhook.
 seo:
-  image: /og/nextjs.png
+  image: /og/v2/nextjs.png
 ---
 
 The package's keys work as Next.js cache tags. Tag each cached Delivery API response with `cacheTag`, and call `revalidateTag` from the purge webhook. This needs Next.js 16 with [Cache Components](https://nextjs.org/docs/app/getting-started/cache-components) turned on. Without Cache Components, a fetch is tagged before it runs, so the tags can't come from the response.

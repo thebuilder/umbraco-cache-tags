@@ -2,7 +2,7 @@
 title: How a purge is timed
 description: Why a purge waits for every Umbraco server, and why listings are purged a second time once every server's index has the change.
 seo:
-  image: /og/timing.png
+  image: /og/v2/timing.png
 ---
 
 A purge sent too early is worse than none. The frontend refetches at once, gets the old content from a server that has not applied the change yet, and caches it again for days. So the package waits until every server serves the new content, and purges listings again once every server's index has caught up.

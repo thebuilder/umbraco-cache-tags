@@ -2,7 +2,7 @@
 title: Troubleshooting
 description: What to check when responses carry no keys, a purge does not arrive, or a listing stays old.
 seo:
-  image: /og/troubleshooting.png
+  image: /og/v2/troubleshooting.png
 ---
 
 Start in **Settings > Advanced > Cache tags**. **Changes** shows every change, the keys it planned, which servers applied it, and each purge with its error. Every response's header shows the keys it carries.

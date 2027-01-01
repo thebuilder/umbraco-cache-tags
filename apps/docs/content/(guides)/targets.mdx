@@ -2,7 +2,7 @@
 title: Purge targets
 description: Send purges to your frontend as a signed webhook, to Cloudflare, or to anything else through your own target.
 seo:
-  image: /og/targets.png
+  image: /og/v2/targets.png
 ---
 
 A target is where the package sends purges. Add targets in the backoffice under **Settings > Advanced > Cache tags > Targets**, or by name under `CacheTags:Targets` in `appsettings.json`. The built-in types are `webhook`, the default, which posts a [signed request](/webhook) to your frontend, and [`cloudflare`](/cloudflare). You can register your own.

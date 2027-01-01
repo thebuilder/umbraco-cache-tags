@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="18 13 220 220">
+  <!-- logo-mark.svg redrawn for 16px: no glow, no arrows, and one bold line on the front tag. -->
+  <path d="M112 28H212Q236 28 236 52V108Q236 132 212 132H112Q101 132 93 124L66 94Q58 80 66 66L93 36Q101 28 112 28Z" fill="#d452a8"/>
+  <path d="M72 100H178Q202 100 202 124V194Q202 218 178 218H72Q61 218 53 210L26 173Q18 159 26 145L53 108Q61 100 72 100Z" fill="#5468e8"/>
+  <circle cx="72" cy="159" r="15" fill="#fff"/>
+  <path d="M116 159H168" stroke="#fff" stroke-width="28" stroke-linecap="round"/>
+</svg>
