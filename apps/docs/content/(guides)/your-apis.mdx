@@ -102,11 +102,20 @@ Name the writer in each server's settings rather than deriving it from its Umbra
 ```csharp
 public sealed class SearchIndexCacheTags(ICacheTagsChanges changes, IConfiguration configuration)
     : INotificationHandler<ContentPublishedNotification>,
+      INotificationHandler<ContentUnpublishedNotification>,
+      INotificationHandler<ContentMovedToRecycleBinNotification>,
+      INotificationHandler<ContentDeletedNotification>,
       INotificationHandler<ContentCacheRefresherNotification>
 {
-    // On the server where the editor publishes. Embedding and indexing can take minutes.
-    public void Handle(ContentPublishedNotification notification)
-        => changes.RecordAndWait(["x-search"], waitFor: "search-index", maxWait: TimeSpan.FromMinutes(5), reason: "content published");
+    // On the server where the editor makes the change. Embedding and indexing can take minutes.
+    public void Handle(ContentPublishedNotification notification) => Changed("content published");
+
+    // Removed content has to leave the index too, or cached results keep listing it.
+    public void Handle(ContentUnpublishedNotification notification) => Changed("content unpublished");
+
+    public void Handle(ContentMovedToRecycleBinNotification notification) => Changed("content moved to the recycle bin");
+
+    public void Handle(ContentDeletedNotification notification) => Changed("content deleted");
 
     // Servers that only read the index. "Search:WritesIndex" is this site's own setting.
     public void Handle(ContentCacheRefresherNotification notification)
@@ -116,11 +125,16 @@ public sealed class SearchIndexCacheTags(ICacheTagsChanges changes, IConfigurati
             changes.Applied("search-index");
         }
     }
+
+    private void Changed(string reason)
+        => changes.RecordAndWait(["x-search"], waitFor: "search-index", maxWait: TimeSpan.FromMinutes(5), reason: reason);
 }
 
-// On the server that writes the index, once its queue is empty:
+// On the server that writes the index, once its queue of writes and removals is empty:
 changes.Applied("search-index");
 ```
+
+Register the class in a composer for each of the five notifications, as in the dictionary example.
 
 :::caution
 `Applied` tells the package that this server serves every change recorded with that signal so far, not only the latest. Call it once everything queued before it is written, such as when the indexing queue is empty, not after each item. Keep the servers' clocks in sync: a report counts for a change recorded up to that moment by the recording server's clock.
